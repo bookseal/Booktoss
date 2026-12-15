@@ -118,6 +118,14 @@ with st.form("catalog-search", border=False):
     with button_column:
         submitted = st.form_submit_button("검색", type="primary", use_container_width=True)
 
+flow = st.empty()
+if submitted:
+    st.session_state["search_started"] = True
+if not st.session_state.get("search_started"):
+    flow.html(Path(__file__).with_name("search-flow.html"))
+else:
+    flow.empty()
+
 if submitted:
     query = title.strip()
     if not query:
