@@ -1,7 +1,7 @@
 """Search the public Gangnam library catalog and read its first results page."""
 
 import re
-from urllib.parse import quote, urljoin, urlsplit
+from urllib.parse import quote, urlencode, urljoin, urlsplit
 
 import requests
 from bs4 import BeautifulSoup
@@ -10,6 +10,10 @@ SOURCE_URL = "https://library.gangnam.go.kr/intro/plusSearchDetail.do"
 RESULT_URL = (
     "https://library.gangnam.go.kr/intro/menu/10004/program/30002/"
     "plusSearchResultList.do"
+)
+DETAIL_URL = RESULT_URL.replace("plusSearchResultList.do", "plusSearchResultDetail.do")
+DETAIL_ACTION = re.compile(
+    r"""fnSearchResultDetail\(\s*([0-9]+)\s*,\s*([0-9]+)\s*,\s*['"]([A-Z0-9]+)['"]\s*\)"""
 )
 
 
@@ -45,6 +49,13 @@ def parse_results(html):
         status = badge.get_text(" ", strip=True) if badge else ""
         if not re.match(r"^대출\s*(가능|불가)(?:\s|\[|$)", status):
             status = "대출 상태 확인 불가"
+        detail = DETAIL_ACTION.search(title.get("onclick", ""))
+        detail_url = None
+        if detail:
+            rec_key, book_key, form_code = detail.groups()
+            detail_url = DETAIL_URL + "?" + urlencode({
+                "recKey": rec_key, "bookKey": book_key, "publishFormCode": form_code,
+            })
         books.append({
             "title": title.get_text(" ", strip=True),
             "author": fields.get("저자"),
@@ -52,6 +63,7 @@ def parse_results(html):
             "call_number": fields.get("청구기호"),
             "status": status,
             "cover_url": cover_url(card),
+            "detail_url": detail_url,
         })
     if not books and not (
         soup.select_one("#searchForm")
