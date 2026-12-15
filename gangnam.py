@@ -1,6 +1,7 @@
 """Search the public Gangnam library catalog and read its first results page."""
 
 import re
+from urllib.parse import quote, urljoin, urlsplit
 
 import requests
 from bs4 import BeautifulSoup
@@ -14,6 +15,16 @@ RESULT_URL = (
 
 class CatalogError(Exception):
     """The catalog could not provide a recognizable response."""
+
+
+def cover_url(card):
+    for image in card.select(".thumb img[src]"):
+        url = urljoin(SOURCE_URL, image["src"])
+        parts = urlsplit(url)
+        # The portal also renders classification icons in this same container.
+        if parts.scheme == "https" and parts.netloc == "search1.kakaocdn.net" and parts.path.startswith("/thumb/"):
+            return quote(url, safe=":/%?&=+@,")
+    return None
 
 
 def parse_results(html):
@@ -40,6 +51,7 @@ def parse_results(html):
             "library": fields.get("도서관"),
             "call_number": fields.get("청구기호"),
             "status": status,
+            "cover_url": cover_url(card),
         })
     if not books and not (
         soup.select_one("#searchForm")

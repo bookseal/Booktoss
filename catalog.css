@@ -1,0 +1,63 @@
+[data-testid="stMain"], [data-testid="stHeader"] { background: #f6f4ef; }
+[data-testid="stMainBlockContainer"] { max-width: 850px; padding-top: 4.6rem; }
+.bt-hero, .bt-results { color: #21382f; }
+.bt-hero {
+    padding: clamp(1.5rem, 5vw, 3rem);
+    border-radius: 24px;
+    background: #e2eee4;
+    border: 1px solid #d1e0d3;
+}
+.bt-brand { font-weight: 800; letter-spacing: -.035em; color: #315a45; }
+.bt-hero h1 {
+    margin: .55rem 0;
+    padding: 0;
+    color: inherit;
+    font-size: clamp(2rem, 6vw, 3.2rem);
+    line-height: 1.15;
+    letter-spacing: -.055em;
+}
+.bt-hero p { margin: 0; color: #3f5c4d; overflow-wrap: anywhere; }
+.bt-results { display: grid; gap: .7rem; }
+.bt-card {
+    display: grid;
+    grid-template-columns: 68px minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 1rem;
+    padding: 1rem;
+    border: 1px solid #dedfd6;
+    background: #fffefa;
+    border-radius: 16px;
+}
+.bt-cover {
+    position: relative;
+    grid-row: span 2;
+    aspect-ratio: 2 / 3;
+    display: grid;
+    place-items: center;
+    background: #e5ebe1;
+    color: #415949;
+    font-size: .7rem;
+    text-align: center;
+    overflow: hidden;
+    border-radius: 6px;
+    box-shadow: inset 0 0 0 1px #00000014;
+}
+.bt-cover-image {
+    position: absolute;
+    inset: 0;
+    background-size: contain;
+    background-position: center;
+    background-repeat: no-repeat;
+}
+.bt-card h3 { font-size: 1.07rem; line-height: 1.4; color: inherit; margin: 0; padding: 0; }
+.bt-card-body { overflow-wrap: anywhere; }
+.bt-card .bt-author { color: #485950; margin: .2rem 0 0; font-size: .875rem; }
+.bt-location { display: flex; gap: .25rem .65rem; flex-wrap: wrap; margin-top: .55rem; font-size: .82rem; color: #46584f; }
+.bt-status { padding: .24rem .6rem; border-radius: 999px; font-size: .78rem; font-weight: 650; width: fit-content; }
+.bt-available { background: #e2f0e6; color: #215636; }
+.bt-unavailable { background: #faece1; color: #79431f; }
+.bt-unknown { background: #eeeee8; color: #475047; }
+@media (max-width: 550px) {
+    .bt-card { grid-template-columns: 54px minmax(0, 1fr); gap: .5rem .75rem; padding: .8rem; }
+    .bt-status { grid-column: 2; }
+}

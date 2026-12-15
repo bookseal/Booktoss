@@ -1,6 +1,8 @@
 """BookToss public catalog search."""
 
 from datetime import datetime, timedelta, timezone
+from html import escape
+from pathlib import Path
 from threading import Lock
 from time import monotonic
 
@@ -33,9 +35,41 @@ def lookup(title):
         lock.release()
 
 
+def book_card(book):
+    title = escape(book["title"])
+    author = escape(book["author"] or "")
+    library = escape(book["library"] or "소장관 확인 불가")
+    call_number = escape(book["call_number"] or "")
+    status = book["status"]
+    availability = "available" if status.startswith(("대출가능", "대출 가능")) else (
+        "unavailable" if status.startswith(("대출불가", "대출 불가")) else "unknown"
+    )
+    cover = ""
+    if book["cover_url"]:
+        cover = f'<span class="bt-cover-image" style="background-image:url(&quot;{escape(book["cover_url"])}&quot;)"></span>'
+    author_line = f'<p class="bt-author">{author}</p>' if author else ""
+    call_number_line = f'<span>청구기호 {call_number}</span>' if call_number else ""
+    return f"""
+    <article class="bt-card">
+        <div class="bt-cover" aria-hidden="true"><span>표지 없음</span>{cover}</div>
+        <div class="bt-card-body">
+            <h3>{title}</h3>
+            {author_line}
+            <div class="bt-location"><strong>{library}</strong>{call_number_line}</div>
+        </div>
+        <span class="bt-status bt-{availability}">{escape(status)}</span>
+    </article>"""
+
+
 st.set_page_config(page_title="BookToss", page_icon="📚", layout="centered")
-st.title("📚 BookToss")
-st.caption("강남구 통합도서관 소장 도서 검색")
+st.html(Path(__file__).with_name("catalog.css"))
+st.html("""
+<header class="bt-hero">
+    <div class="bt-brand">BookToss</div>
+    <h1>도서관 책 찾기</h1>
+    <p>강남구 통합도서관 소장 도서와 대출 상태를 확인하세요.</p>
+</header>
+""")
 
 with st.form("catalog-search"):
     title = st.text_input("책 제목", placeholder="예: 어린 왕자", max_chars=120)
@@ -53,18 +87,14 @@ if submitted:
         st.error(str(error))
         st.stop()
 
-    st.caption(f"확인 시각 {checked_at:%Y-%m-%d %H:%M:%S} (한국시간) · 대출 상태는 바뀔 수 있습니다.")
-    st.link_button("강남구 통합도서관에서 확인", SOURCE_URL)
     if not books:
         st.info("검색 결과가 없습니다.")
     else:
-        st.caption(f"도서관이 반환한 첫 페이지 {len(books)}건")
-        for book in books:
-            with st.container(border=True):
-                st.text(book["title"])
-                if book["author"]:
-                    st.text(book["author"])
-                st.text(book["library"] or "소장관 확인 불가")
-                if book["call_number"]:
-                    st.text(f'청구기호 {book["call_number"]}')
-                st.text(book["status"])
+        st.subheader("검색 결과")
+        st.caption(f"첫 페이지 {len(books)}건")
+        st.html('<section class="bt-results" aria-label="도서 목록">' + "".join(
+            book_card(book) for book in books
+        ) + "</section>")
+
+    st.caption(f"확인 시각 {checked_at:%Y-%m-%d %H:%M:%S} (한국시간) · 대출 상태는 바뀔 수 있습니다.")
+    st.link_button("강남구 통합도서관에서 확인", SOURCE_URL)
