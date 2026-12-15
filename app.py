@@ -2,17 +2,19 @@
 
 from datetime import datetime, timedelta, timezone
 from html import escape
+import json
 from pathlib import Path
 from threading import Lock
 from time import monotonic, sleep
 from urllib.parse import quote
 
 import streamlit as st
-import streamlit.components.v1 as components
 
 from gangnam import CatalogError, PAGE_SIZE, SOURCE_URL, search_books
 
 KST = timezone(timedelta(hours=9))
+LIBRARIES = json.loads(Path(__file__).with_name("library_locations.json").read_text(encoding="utf-8"))
+LIBRARY_ALIASES = {"논현문화마루(별관)": "논현문화마루도서관(별관)"}
 
 
 @st.cache_resource
@@ -49,7 +51,11 @@ def loan_class(status):
 def book_card(book):
     title = escape(book["title"])
     author = escape(book["author"] or "")
-    library = escape(book["library"] or "소장관 확인 불가")
+    library_name = "".join((book["library"] or "").split())
+    canonical_name = LIBRARY_ALIASES.get(library_name, library_name)
+    library = escape(canonical_name or "소장관 확인 불가")
+    branch = LIBRARIES.get(canonical_name)
+    room = escape(book["room"] or "")
     call_number = escape(book["call_number"] or "")
     status = book["status"]
     availability = loan_class(status)
@@ -62,8 +68,14 @@ def book_card(book):
     if book["detail_url"]:
         links.append(f'<a href="{escape(book["detail_url"])}" target="_blank" rel="noopener">도서 상세</a>')
     if book["library"]:
-        location = quote(f'서울 강남구 {book["library"]}', safe="")
-        links.append(f'<a href="https://map.kakao.com/link/search/{location}" target="_blank" rel="noopener">카카오맵에서 위치 보기</a>')
+        location = quote(f"서울 강남구 {canonical_name}", safe="")
+        links.append(f'<a href="https://map.naver.com/p/search/{location}" target="_blank" rel="noopener">네이버 지도에서 위치 보기</a>')
+    room_line = f"<span>{room}</span>" if room else ""
+    branch_line = ""
+    if branch:
+        address = escape(branch["address"])
+        phone = escape(branch["phone"])
+        branch_line = f'<p class="bt-branch-info">{address} · {phone}</p>'
     actions = f'<div class="bt-actions">{"".join(links)}</div>' if links else ""
     return f"""
     <article class="bt-card">
@@ -71,7 +83,8 @@ def book_card(book):
         <div class="bt-card-body">
             <h3>{title}</h3>
             {author_line}
-            <div class="bt-location"><strong>{library}</strong>{call_number_line}</div>
+            <div class="bt-location"><strong>{library}</strong>{room_line}{call_number_line}</div>
+            {branch_line}
             {actions}
         </div>
         <span class="bt-status bt-{availability}">{escape(status)}</span>
@@ -112,52 +125,44 @@ if submitted:
     else:
         run_search(query, 1)
 
-results_tab, map_tab = st.tabs(["도서 검색", "도서관 지도"])
-with results_tab:
-    if "catalog_result" not in st.session_state:
-        st.caption("검색 조건을 좁히려면 ‘서명:어린 왕자 저자:생텍쥐페리’처럼 입력하세요.")
+if "catalog_result" not in st.session_state:
+    st.caption("검색 조건을 좁히려면 ‘서명:어린 왕자 저자:생텍쥐페리’처럼 입력하세요.")
 
-    with st.expander("검색은 어떻게 진행되나요?"):
-        st.markdown(
-            "- 입력한 검색어로 강남구 통합도서관의 전체 항목을 검색합니다. ISBN 형식은 자동으로 감지합니다.\n"
-            "- ‘서명:’, ‘저자:’, ‘ISBN:’을 붙이면 해당 조건만 검색합니다. 여러 조건을 쓰면 모두 일치해야 합니다.\n"
-            "- 한 페이지에 최대 100건을 확인합니다. 기본으로 대출 가능한 책을 표시합니다."
-        )
+with st.expander("검색은 어떻게 진행되나요?"):
+    st.markdown(
+        "- 입력한 검색어로 강남구 통합도서관의 전체 항목을 검색합니다. ISBN 형식은 자동으로 감지합니다.\n"
+        "- ‘서명:’, ‘저자:’, ‘ISBN:’을 붙이면 해당 조건만 검색합니다. 여러 조건을 쓰면 모두 일치해야 합니다.\n"
+        "- 한 페이지에 최대 100건을 확인합니다. 기본으로 대출 가능한 책을 표시합니다."
+    )
 
-    if "catalog_result" in st.session_state:
-        query, page, books, total, checked_at = st.session_state["catalog_result"]
-        st.subheader(f"‘{query}’ 검색 결과")
-        if not books:
-            st.info("검색 결과가 없습니다.")
+if "catalog_result" in st.session_state:
+    query, page, books, total, checked_at = st.session_state["catalog_result"]
+    st.subheader(f"‘{query}’ 검색 결과")
+    if not books:
+        st.info("검색 결과가 없습니다.")
+    else:
+        available = [book for book in books if loan_class(book["status"]) == "available"]
+        shown = available
+        if len(available) < len(books) and st.checkbox("대출 불가·상태 미확인도 보기"):
+            shown = books
+        total_label = f"전체 {total:,}건 · " if total is not None else ""
+        st.caption(f"{total_label}{page}페이지 {len(books)}건 중 {len(shown)}건 표시")
+        if shown:
+            st.html('<section class="bt-results" aria-label="도서 목록">' + "".join(
+                book_card(book) for book in shown
+            ) + "</section>")
         else:
-            available = [book for book in books if loan_class(book["status"]) == "available"]
-            shown = available
-            if len(available) < len(books) and st.checkbox("대출 불가·상태 미확인도 보기"):
-                shown = books
-            total_label = f"전체 {total:,}건 · " if total is not None else ""
-            st.caption(f"{total_label}{page}페이지 {len(books)}건 중 {len(shown)}건 표시")
-            if shown:
-                st.html('<section class="bt-results" aria-label="도서 목록">' + "".join(
-                    book_card(book) for book in shown
-                ) + "</section>")
-            else:
-                st.info("이 페이지에서 대출 가능한 책을 찾지 못했습니다.")
-            previous, following = st.columns(2)
-            if previous.button("이전 페이지", disabled=page == 1):
-                run_search(query, page - 1)
-                if st.session_state["catalog_result"][1] == page - 1:
-                    st.rerun()
-            has_next = page * PAGE_SIZE < total if total is not None else len(books) == PAGE_SIZE
-            if following.button("다음 페이지", disabled=not has_next):
-                run_search(query, page + 1)
-                if st.session_state["catalog_result"][1] == page + 1:
-                    st.rerun()
+            st.info("이 페이지에서 대출 가능한 책을 찾지 못했습니다.")
+        previous, following = st.columns(2)
+        if previous.button("이전 페이지", disabled=page == 1):
+            run_search(query, page - 1)
+            if st.session_state["catalog_result"][1] == page - 1:
+                st.rerun()
+        has_next = page * PAGE_SIZE < total if total is not None else len(books) == PAGE_SIZE
+        if following.button("다음 페이지", disabled=not has_next):
+            run_search(query, page + 1)
+            if st.session_state["catalog_result"][1] == page + 1:
+                st.rerun()
 
-        st.caption(f"확인 시각 {checked_at:%Y-%m-%d %H:%M:%S} (한국시간) · 대출 상태는 바뀔 수 있습니다.")
-        st.link_button("강남구 통합도서관에서 확인", SOURCE_URL)
-
-with map_tab:
-    map_url = "https://library.gangnam.go.kr/intro/libraryMap.do"
-    st.caption("강남구 공식 지도에서 공공도서관, 작은도서관, 주민도서관 위치를 확인할 수 있습니다.")
-    components.iframe(map_url, height=680, scrolling=True)
-    st.link_button("강남구 공식 지도 새 탭에서 열기", map_url)
+    st.caption(f"확인 시각 {checked_at:%Y-%m-%d %H:%M:%S} (한국시간) · 대출 상태는 바뀔 수 있습니다.")
+    st.link_button("강남구 통합도서관에서 확인", SOURCE_URL)

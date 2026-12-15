@@ -64,6 +64,7 @@ def parse_results(html):
             "title": title.get_text(" ", strip=True),
             "author": fields.get("저자"),
             "library": fields.get("도서관"),
+            "room": fields.get("자료실"),
             "call_number": fields.get("청구기호"),
             "status": status,
             "cover_url": cover_url(card),

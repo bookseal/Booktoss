@@ -77,3 +77,5 @@
 
 .bt-actions { display: flex; flex-wrap: wrap; gap: .35rem .85rem; margin-top: .55rem; }
 .bt-actions a { color: #285f46; font-size: .82rem; font-weight: 650; text-underline-offset: .18em; }
+
+.bt-card .bt-branch-info { color: #485950; margin: .3rem 0 0; font-size: .82rem; }
