@@ -67,6 +67,7 @@
 .bt-card-body { overflow-wrap: anywhere; }
 .bt-card .bt-author { color: #485950; margin: .2rem 0 0; font-size: .875rem; }
 .bt-location { display: flex; gap: .25rem .65rem; flex-wrap: wrap; margin-top: .55rem; font-size: .82rem; color: #46584f; }
+.bt-distance { color: #245d40; font-weight: 700; }
 .bt-status { padding: .24rem .6rem; border-radius: 999px; font-size: .78rem; font-weight: 650; width: fit-content; }
 .bt-available { background: #e2f0e6; color: #215636; }
 .bt-unavailable { background: #faece1; color: #79431f; }
