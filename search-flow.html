@@ -1,0 +1,27 @@
+<section class="bt-flow" aria-labelledby="bt-flow-title">
+    <h2 id="bt-flow-title">검색어가 도서 카드가 되기까지</h2>
+    <ol class="bt-flow-steps">
+        <li class="bt-flow-step">
+            <h3>도서관에 요청</h3>
+            <p>책 제목을 HTTP 요청으로 보냅니다.</p>
+            <pre><code>POST /…/plusSearchResultList.do
+searchKeyword=어린 왕자</code></pre>
+        </li>
+        <li class="bt-flow-step">
+            <h3>응답 HTML 읽기</h3>
+            <p>도서관이 보낸 HTML에서 책과 대출 상태를 찾습니다.</p>
+            <pre><code>&lt;dl class="bookDataWrap"&gt;…&lt;/dl&gt;
+&lt;b&gt;대출가능[비치중]&lt;/b&gt;</code></pre>
+        </li>
+        <li class="bt-flow-step">
+            <h3>검색 결과 표시</h3>
+            <p>같은 항목의 제목, 소장관, 대출 상태를 묶어서 보여줍니다.</p>
+            <div class="bt-flow-example">
+                <strong>어린왕자</strong>
+                <span>도곡정보문화도서관</span>
+                <span class="bt-status bt-available">대출 가능</span>
+            </div>
+        </li>
+    </ol>
+    <p class="bt-flow-note">설명용 예시입니다. 실제 대출 상태는 검색 결과에서 확인하세요.</p>
+</section>
