@@ -1,5 +1,6 @@
 """Search the Songpa integrated library catalog."""
 
+import logging
 import re
 
 import requests
@@ -9,6 +10,7 @@ from gangnam import CatalogError, PAGE_SIZE
 
 SOURCE_URL = "https://www.splib.or.kr/intro/menu/10003/program/30001/plusSearchSimple.do"
 RESULT_URL = "https://www.splib.or.kr/intro/menu/10003/program/30001/plusSearchResultList.do"
+LOGGER = logging.getLogger(__name__)
 
 
 def parse_results(html):
@@ -68,10 +70,16 @@ def search_books(query, page):
         response = requests.post(
             RESULT_URL,
             data=data,
-            headers={"Referer": SOURCE_URL},
-            timeout=(5, 20),
+            headers={
+                "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+                "Accept-Language": "ko-KR,ko;q=0.9,en;q=0.8",
+                "Referer": SOURCE_URL,
+                "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+            },
+            timeout=(10, 30),
         )
         response.raise_for_status()
     except requests.RequestException as error:
+        LOGGER.warning("Songpa catalog request failed: %s", error)
         raise CatalogError("송파구 통합도서관에 연결하지 못했습니다.") from error
     return parse_results(response.content)
