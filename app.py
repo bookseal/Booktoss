@@ -1,6 +1,7 @@
 """BookToss public catalog search."""
 
 from datetime import datetime, timedelta, timezone
+from base64 import b64encode
 from html import escape
 import json
 from pathlib import Path
@@ -95,6 +96,11 @@ st.set_page_config(page_title="BookToss", page_icon="📚", layout="wide")
 st.html(Path(__file__).with_name("catalog.css"))
 
 
+def service_icon(filename):
+    icon = Path(__file__).with_name("assets") / "icons" / filename
+    return "data:image/svg+xml;base64," + b64encode(icon.read_bytes()).decode("ascii")
+
+
 def run_search(query, page):
     try:
         with st.spinner("강남구 통합도서관에서 검색하고 대출 상태를 확인하고 있어요…"):
@@ -136,32 +142,29 @@ if submitted:
 if "catalog_result" not in st.session_state:
     st.caption("검색 조건을 좁히려면 ‘서명:어린 왕자 저자:생텍쥐페리’처럼 입력하세요.")
 
-with st.container(border=True):
-    st.subheader("서비스 기술과 운영")
-    technology, operation = st.columns(2, gap="large")
-    with technology:
-        st.markdown("**기술 구성**")
-        st.markdown("Python · Streamlit · `requests` · BeautifulSoup")
-        st.markdown(
-            "검색어를 강남구 통합도서관에 요청하고, 응답 HTML에서 책 정보와 대출 상태를 읽어 "
-            "화면에 보여줍니다. 현재 검색 흐름은 LLM이나 별도 데이터베이스를 사용하지 않습니다."
-        )
-        st.markdown(
-            "검색 결과는 앱 안에서 60초간 캐시합니다. 동시에 여러 검색이 겹치지 않도록 한 번에 "
-            "하나씩 처리하고, 요청 사이에 최소 3초 간격을 둡니다."
-        )
-    with operation:
-        st.markdown("**배포 및 운영 현황**")
-        st.markdown(
-            "현재 앱은 [Streamlit Community Cloud](https://booktoss.streamlit.app)에서 실행되며, "
-            "배포 소스는 GitHub 저장소의 `main` 브랜치 `app.py`입니다. "
-            "`main`에 코드가 반영되면 Streamlit Cloud가 변경사항을 감지해 앱을 다시 배포합니다."
-        )
-        st.markdown(
-            "이전 데모는 Oracle Cloud(k3s)에서 Nginx 리버스 프록시와 SSL 자동화를 사용해 "
-            "운영했습니다. [이전 데모 주소](https://booktoss.bit-habit.com)는 현재 중단 안내를 표시합니다."
-        )
-        st.markdown("[GitHub 저장소](https://github.com/bookseal/Booktoss)")
+st.html(f'''
+<section class="bt-services" aria-labelledby="bt-services-title">
+  <h2 id="bt-services-title">서비스 기술과 운영</h2>
+  <p class="bt-services-intro">검색 화면을 구성하고 도서 정보를 가져오는 구성요소와 배포 환경</p>
+  <h3>검색 앱</h3>
+  <ul class="bt-service-grid bt-service-grid-tech">
+    <li class="bt-service-card"><img src="{service_icon("python.svg")}" alt="" aria-hidden="true"><h4>Python</h4><p class="bt-service-type">프로그래밍 언어</p><p>검색 요청과 결과 처리 로직 작성</p></li>
+    <li class="bt-service-card"><img src="{service_icon("streamlit.svg")}" alt="" aria-hidden="true"><h4>Streamlit</h4><p class="bt-service-type">웹 앱 프레임워크</p><p>Python 기반 검색 화면 구성</p></li>
+    <li class="bt-service-card"><img src="{service_icon("http.svg")}" alt="" aria-hidden="true"><h4>Requests</h4><p class="bt-service-type">HTTP 클라이언트 라이브러리</p><p>강남구 통합도서관 검색 요청 전송</p></li>
+    <li class="bt-service-card"><img src="{service_icon("html.svg")}" alt="" aria-hidden="true"><h4>Beautiful Soup</h4><p class="bt-service-type">HTML 파싱 라이브러리</p><p>응답 HTML에서 도서 정보와 대출 상태 추출</p></li>
+  </ul>
+  <h3>배포와 운영</h3>
+  <ul class="bt-service-grid bt-service-grid-ops">
+    <li class="bt-service-card"><img src="{service_icon("streamlit.svg")}" alt="" aria-hidden="true"><h4><a href="https://booktoss.streamlit.app" target="_blank" rel="noopener">Streamlit Community Cloud</a></h4><p class="bt-service-type">앱 호스팅·자동 배포 플랫폼</p><p><code>main/app.py</code> 실행 및 변경사항 자동 반영</p></li>
+    <li class="bt-service-card"><img src="{service_icon("github.svg")}" alt="" aria-hidden="true"><h4><a href="https://github.com/bookseal/Booktoss" target="_blank" rel="noopener">GitHub</a></h4><p class="bt-service-type">코드 저장소·리뷰 플랫폼</p><p>소스 이력·PR 리뷰·<code>main</code> 브랜치 관리</p></li>
+    <li class="bt-service-card"><img src="{service_icon("cloud.svg")}" alt="" aria-hidden="true"><h4>Oracle Cloud</h4><p class="bt-service-type">이전 데모 클라우드 인프라</p><p>k3s 기반 이전 실행 환경 · 현재 데모 중단</p></li>
+    <li class="bt-service-card"><img src="{service_icon("nginx.svg")}" alt="" aria-hidden="true"><h4>NGINX</h4><p class="bt-service-type">역방향 프록시</p><p>이전 데모 HTTPS 요청 전달</p></li>
+    <li class="bt-service-card"><img src="{service_icon("ssl.svg")}" alt="" aria-hidden="true"><h4>SSL 자동화</h4><p class="bt-service-type">TLS 인증서 자동화</p><p>이전 데모 인증서 발급과 갱신</p></li>
+  </ul>
+  <p class="bt-service-note">검색 흐름: HTTP 요청 → HTML 파싱 → 도서 정보 표시 · LLM 미사용 · 검색 결과 60초 캐시 · 동시 요청 제어 및 3초 간격</p>
+  <p class="bt-service-legacy">이전 데모 주소: <a href="https://booktoss.bit-habit.com" target="_blank" rel="noopener">booktoss.bit-habit.com</a> · 현재 중단 안내</p>
+</section>
+''')
 
 if "catalog_result" in st.session_state:
     query, page, books, total, checked_at = st.session_state["catalog_result"]

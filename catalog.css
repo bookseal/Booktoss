@@ -126,6 +126,29 @@
 .bt-flow-example { display: grid; gap: .12rem; }
 .bt-flow-example .bt-status { margin-top: .25rem; }
 .bt-flow .bt-flow-note { color: #4f6055; font-size: .76rem; margin: .6rem 0 0; }
+.bt-services { margin-top: 2.5rem; padding: clamp(1rem, 3vw, 1.6rem); border: 1px solid #d7e2d8; border-radius: 20px; background: #f8faf7; color: #263c32; }
+.bt-services h2 { margin: 0; padding: 0; font-size: 1.45rem; color: inherit; }
+.bt-services-intro { margin: .35rem 0 1.35rem; color: #52645a; font-size: .9rem; }
+.bt-services h3 { margin: 1.25rem 0 .65rem; padding: 0; color: #315a45; font-size: 1rem; }
+.bt-service-grid { display: grid; gap: .7rem; padding: 0; margin: 0; list-style: none; }
+.bt-service-grid-tech { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.bt-service-grid-ops { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.bt-service-card { min-width: 0; min-height: 138px; padding: .85rem; border: 1px solid #dce5dd; border-radius: 14px; background: #fff; overflow-wrap: anywhere; }
+.bt-service-card img { display: block; width: 30px; height: 30px; object-fit: contain; margin-bottom: .55rem; }
+.bt-service-card h4 { margin: 0; padding: 0; color: #263c32; font-size: .94rem; line-height: 1.35; }
+.bt-service-card h4 a { color: inherit; text-decoration-color: #91aa98; text-underline-offset: .16em; }
+.bt-service-card p { margin: .34rem 0 0; color: #46584f; font-size: .79rem; line-height: 1.45; }
+.bt-service-card p.bt-service-type { color: #285f46; font-size: .72rem; font-weight: 700; }
+.bt-service-card code { color: inherit; background: #edf2ed; padding: .05rem .2rem; border-radius: 4px; }
+.bt-service-note, .bt-service-legacy { margin: .85rem 0 0; color: #52645a; font-size: .78rem; line-height: 1.5; }
+.bt-service-legacy a { color: #285f46; text-underline-offset: .16em; }
+@media (max-width: 740px) {
+    .bt-service-grid-tech, .bt-service-grid-ops { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 440px) {
+    .bt-service-grid-tech, .bt-service-grid-ops { grid-template-columns: 1fr; }
+    .bt-service-card { min-height: 0; }
+}
 @keyframes bt-flow-highlight {
     0%, 100% { background: #f8faf7; border-color: #d4dfd6; }
     45%, 70% { background: #e4f2e6; border-color: #578469; }
