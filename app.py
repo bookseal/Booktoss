@@ -154,8 +154,8 @@ with st.container(border=True):
         st.markdown("**배포 및 운영 현황**")
         st.markdown(
             "현재 앱은 [Streamlit Community Cloud](https://booktoss.streamlit.app)에서 실행되며, "
-            "배포 소스는 GitHub 저장소의 `deploy-gangnam-preview` 브랜치 `app.py`입니다. "
-            "검색 기능 변경은 [GitHub PR #13](https://github.com/bookseal/Booktoss/pull/13)에서 검토 중입니다."
+            "배포 소스는 GitHub 저장소의 `main` 브랜치 `app.py`입니다. "
+            "`main`에 코드가 반영되면 Streamlit Cloud가 변경사항을 감지해 앱을 다시 배포합니다."
         )
         st.markdown(
             "이전 데모는 Oracle Cloud(k3s)에서 Nginx 리버스 프록시와 SSL 자동화를 사용해 "
