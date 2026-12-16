@@ -136,12 +136,31 @@ if submitted:
 if "catalog_result" not in st.session_state:
     st.caption("검색 조건을 좁히려면 ‘서명:어린 왕자 저자:생텍쥐페리’처럼 입력하세요.")
 
-with st.expander("검색은 어떻게 진행되나요?"):
-    st.markdown(
-        "- 입력한 검색어로 강남구 통합도서관의 전체 항목을 검색합니다. ISBN 형식은 자동으로 감지합니다.\n"
-        "- ‘서명:’, ‘저자:’, ‘ISBN:’을 붙이면 해당 조건만 검색합니다. 여러 조건을 쓰면 모두 일치해야 합니다.\n"
-        "- 한 페이지에 최대 100건을 확인합니다. 기본으로 대출 가능한 책을 표시합니다."
-    )
+with st.container(border=True):
+    st.subheader("서비스 기술과 운영")
+    technology, operation = st.columns(2, gap="large")
+    with technology:
+        st.markdown("**기술 구성**")
+        st.markdown("Python · Streamlit · `requests` · BeautifulSoup")
+        st.markdown(
+            "검색어를 강남구 통합도서관에 요청하고, 응답 HTML에서 책 정보와 대출 상태를 읽어 "
+            "화면에 보여줍니다. 현재 검색 흐름은 LLM이나 별도 데이터베이스를 사용하지 않습니다."
+        )
+        st.markdown(
+            "검색 결과는 앱 안에서 60초간 캐시합니다. 동시에 여러 검색이 겹치지 않도록 한 번에 "
+            "하나씩 처리하고, 요청 사이에 최소 3초 간격을 둡니다."
+        )
+    with operation:
+        st.markdown("**배포 및 운영 현황**")
+        st.markdown(
+            "이 강남구 검색 앱은 [GitHub PR #13](https://github.com/bookseal/Booktoss/pull/13)에서 "
+            "검토 중이며, 공개 배포 주소와 호스팅 플랫폼은 아직 확인되지 않았습니다."
+        )
+        st.markdown(
+            "이전 데모는 Oracle Cloud(k3s)에서 Nginx 리버스 프록시와 SSL 자동화를 사용해 "
+            "운영했습니다. [이전 데모 주소](https://booktoss.bit-habit.com)는 현재 중단 안내를 표시합니다."
+        )
+        st.markdown("[GitHub 저장소](https://github.com/bookseal/Booktoss)")
 
 if "catalog_result" in st.session_state:
     query, page, books, total, checked_at = st.session_state["catalog_result"]
