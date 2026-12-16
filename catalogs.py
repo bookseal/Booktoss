@@ -1,8 +1,10 @@
 """Region-specific catalog search adapters."""
 
+from urllib.parse import quote, urlencode
+
 from gangnam import CatalogError, PAGE_SIZE, SOURCE_URL as GANGNAM_SOURCE_URL, search_books as search_gangnam
 from seocho import RESULT_PAGE_URL as SEOCHO_RESULT_URL, SOURCE_URL as SEOCHO_SOURCE_URL, search_books as search_seocho
-from songpa import SOURCE_URL as SONGPA_SOURCE_URL, search_books as search_songpa
+from songpa import RESULT_URL as SONGPA_RESULT_URL, SOURCE_URL as SONGPA_SOURCE_URL, search_books as search_songpa
 
 REGIONS = ("강남구", "서초구", "송파구")
 SOURCE_URLS = {
@@ -19,9 +21,21 @@ SEARCHERS = {
 
 def source_url(region, query=""):
     if region == "서초구" and query:
-        from urllib.parse import quote
-
         return SEOCHO_RESULT_URL + quote(query, safe="")
+    if region == "송파구" and query:
+        parameters = {
+            "searchType": "SIMPLE",
+            "searchCategory": "BOOK",
+            "searchLibrary": "ALL",
+            "searchKey": "ALL",
+            "searchKeyword": query,
+            "searchRecordCount": str(PAGE_SIZE),
+            "currentPageNo": "1",
+            "searchSort": "SIMILAR",
+            "searchOrder": "DESC",
+            "viewStatus": "IMAGE",
+        }
+        return SONGPA_RESULT_URL + "?" + urlencode(parameters)
     return SOURCE_URLS[region]
 
 

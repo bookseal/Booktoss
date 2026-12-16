@@ -108,6 +108,7 @@ def run_search(region, query, page):
             books, total, checked_at = lookup(region, query, page)
     except CatalogError as error:
         st.error(str(error))
+        st.link_button(f"{region} 통합도서관에서 직접 검색", source_url(region, query))
         return
     st.session_state["catalog_result"] = region, query, page, books, total, checked_at
 
