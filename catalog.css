@@ -12,6 +12,7 @@
 }
 [data-testid="stForm"] [data-baseweb="input"]:focus-within { outline: 2px solid #285f46; outline-offset: 2px; }
 [data-testid="stFormSubmitButton"] button { border-radius: 999px; min-height: 2.65rem; }
+[data-testid="stSelectbox"] [data-baseweb="select"] > div { min-height: 2.65rem; border-radius: 999px; border-color: #77867d; background: #fff; }
 .bt-results { color: #21382f; }
 .bt-results { color: #21382f; }
 .bt-hero {
