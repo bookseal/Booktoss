@@ -2,8 +2,8 @@
     <h2 id="bt-flow-title">검색어가 도서 카드가 되기까지</h2>
     <ol class="bt-flow-steps">
         <li class="bt-flow-step">
-            <h3>지역별 검색 요청</h3>
-            <p>선택한 구 통합도서관에 책 제목과 첫 100건 요청을 보냅니다.</p>
+            <h3>세 곳에 검색 요청</h3>
+            <p>강남구·송파구·서초구 통합도서관에 검색하고 각 결과에서 최대 100건을 가져옵니다.</p>
             <pre><code>강남·송파: POST 폼
 서초: JSON API</code></pre>
         </li>
@@ -14,11 +14,11 @@
 서초: JSON 필드 매핑</code></pre>
         </li>
         <li class="bt-flow-step">
-            <h3>검색 결과 표시</h3>
-            <p>같은 항목의 제목, 소장관, 대출 상태를 묶어서 보여줍니다.</p>
+            <h3>가까운 순으로 정렬</h3>
+            <p>각 소장관과 수서역 사이의 직선거리를 계산해 한 목록으로 보여줍니다.</p>
             <div class="bt-flow-example">
                 <strong>어린왕자</strong>
-                <span>도서관명 · 자료실</span>
+                <span>도서관명 · 수서역에서 직선 1.2km</span>
                 <span class="bt-status bt-available">대출 가능</span>
             </div>
         </li>
