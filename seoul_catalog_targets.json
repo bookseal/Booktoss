@@ -1,0 +1,356 @@
+{
+  "source": "https://meta.seoul.go.kr/libseoul/index.php/default_search",
+  "checked": "2026-12-17",
+  "targets": [
+    {
+      "id": "50421",
+      "name": "강남구 25개도서관",
+      "region": "강남구",
+      "kind": "district",
+      "url": "https://library.gangnam.go.kr/"
+    },
+    {
+      "id": "44381",
+      "name": "송파구 15개 도서관",
+      "region": "송파구",
+      "kind": "district",
+      "url": "https://www.splib.or.kr"
+    },
+    {
+      "id": "88431",
+      "name": "서초구 23개 도서관",
+      "region": "서초구",
+      "kind": "district",
+      "url": "https://public.seocholib.or.kr/"
+    },
+    {
+      "id": "21841",
+      "name": "강동구 27개 도서관",
+      "region": "강동구",
+      "kind": "district",
+      "url": "https://www.gdlibrary.or.kr/web/index.do"
+    },
+    {
+      "id": "19071",
+      "name": "광진구 6개 도서관",
+      "region": "광진구",
+      "kind": "district",
+      "url": "https://www.gwangjinlib.seoul.kr/intro.do"
+    },
+    {
+      "id": "34141",
+      "name": "성동구 23개 도서관",
+      "region": "성동구",
+      "kind": "district",
+      "url": "https://www.sdlib.or.kr/"
+    },
+    {
+      "id": "43641",
+      "name": "동작구 31개 도서관",
+      "region": "동작구",
+      "kind": "district",
+      "url": "https://lib.dongjak.go.kr/dj/intro/search/index.do?menu_idx=111"
+    },
+    {
+      "id": "42921",
+      "name": "관악구 28개 도서관",
+      "region": "관악구",
+      "kind": "district",
+      "url": "https://lib.gwanak.go.kr"
+    },
+    {
+      "id": "88341",
+      "name": "용산구 18개 도서관",
+      "region": "용산구",
+      "kind": "district",
+      "url": "https://www.yslibrary.or.kr"
+    },
+    {
+      "id": "44701",
+      "name": "중구 16개 도서관",
+      "region": "중구",
+      "kind": "district",
+      "url": "https://www.junggulib.or.kr"
+    },
+    {
+      "id": "68831",
+      "name": "동대문구 27개 도서관",
+      "region": "동대문구",
+      "kind": "district",
+      "url": "https://www.l4d.or.kr/intro/index.do"
+    },
+    {
+      "id": "99071",
+      "name": "중랑구 26개 도서관",
+      "region": "중랑구",
+      "kind": "district",
+      "url": "https://www.jungnanglib.seoul.kr"
+    },
+    {
+      "id": "44301",
+      "name": "성북구 14개 도서관",
+      "region": "성북구",
+      "kind": "district",
+      "url": "https://www.sblib.seoul.kr/library/index.do"
+    },
+    {
+      "id": "88361",
+      "name": "종로구 17개 도서관",
+      "region": "종로구",
+      "kind": "district",
+      "url": "http://lib.jongno.go.kr/"
+    },
+    {
+      "id": "88631",
+      "name": "영등포구 22개 도서관",
+      "region": "영등포구",
+      "kind": "district",
+      "url": "https://www.ydplib.or.kr/intro/index.do"
+    },
+    {
+      "id": "107191",
+      "name": "금천구 21개 도서관",
+      "region": "금천구",
+      "kind": "district",
+      "url": "https://geumcheonlib.seoul.kr"
+    },
+    {
+      "id": "88421",
+      "name": "마포구 15개 도서관",
+      "region": "마포구",
+      "kind": "district",
+      "url": "https://mplib.mapo.go.kr"
+    },
+    {
+      "id": "42331",
+      "name": "구로구 36개 도서관",
+      "region": "구로구",
+      "kind": "district",
+      "url": "https://lib.guro.go.kr/#/"
+    },
+    {
+      "id": "43921",
+      "name": "서대문구 21개 도서관",
+      "region": "서대문구",
+      "kind": "district",
+      "url": "https://lib.sdm.or.kr"
+    },
+    {
+      "id": "43081",
+      "name": "노원구 36개 도서관",
+      "region": "노원구",
+      "kind": "district",
+      "url": "https://www.nowonlib.kr/"
+    },
+    {
+      "id": "88351",
+      "name": "강북구 8개 도서관",
+      "region": "강북구",
+      "kind": "district",
+      "url": "https://www.gblib.or.kr/"
+    },
+    {
+      "id": "44451",
+      "name": "양천구 8개 도서관",
+      "region": "양천구",
+      "kind": "district",
+      "url": "https://lib.yangcheon.go.kr/"
+    },
+    {
+      "id": "43361",
+      "name": "도봉구 25개 도서관",
+      "region": "도봉구",
+      "kind": "district",
+      "url": "https://www.unilib.dobong.kr/main.do"
+    },
+    {
+      "id": "33451",
+      "name": "은평구 20개 도서관",
+      "region": "은평구",
+      "kind": "district",
+      "url": "https://lib.eplib.or.kr"
+    },
+    {
+      "id": "42871",
+      "name": "강서구 35개 도서관",
+      "region": "강서구",
+      "kind": "district",
+      "url": "https://lib.gangseo.seoul.kr/"
+    },
+    {
+      "id": "1751",
+      "name": "강남도서관",
+      "region": "강남구",
+      "kind": "library",
+      "url": "https://gnlib.sen.go.kr/gnlib/index.do"
+    },
+    {
+      "id": "22761",
+      "name": "국립어린이청소년도서관",
+      "region": "강남구",
+      "kind": "library",
+      "url": "https://www.nlcy.go.kr/"
+    },
+    {
+      "id": "2121",
+      "name": "송파도서관",
+      "region": "송파구",
+      "kind": "library",
+      "url": "https://splib.sen.go.kr/splib/index.do"
+    },
+    {
+      "id": "1381",
+      "name": "국립중앙도서관",
+      "region": "서초구",
+      "kind": "library",
+      "url": "https://www.nl.go.kr/"
+    },
+    {
+      "id": "1761",
+      "name": "강동도서관",
+      "region": "강동구",
+      "kind": "library",
+      "url": "https://gdlib.sen.go.kr/gdlib/index.do#"
+    },
+    {
+      "id": "1791",
+      "name": "고덕평생학습관",
+      "region": "강동구",
+      "kind": "library",
+      "url": "https://gdllc.sen.go.kr/gdllc/index.do"
+    },
+    {
+      "id": "1971",
+      "name": "동작도서관",
+      "region": "동작구",
+      "kind": "library",
+      "url": "https://djlib.sen.go.kr/djlib/index.do"
+    },
+    {
+      "id": "1851",
+      "name": "남산도서관",
+      "region": "용산구",
+      "kind": "library",
+      "url": "https://nslib.sen.go.kr/nslib/index.do"
+    },
+    {
+      "id": "2151",
+      "name": "용산도서관",
+      "region": "용산구",
+      "kind": "library",
+      "url": "https://yslib.sen.go.kr/yslib/index.do"
+    },
+    {
+      "id": "28041",
+      "name": "서울도서관",
+      "region": "중구",
+      "kind": "library",
+      "url": "https://lib.seoul.go.kr"
+    },
+    {
+      "id": "1881",
+      "name": "동대문도서관",
+      "region": "동대문구",
+      "kind": "library",
+      "url": "https://ddmlib.sen.go.kr/ddmlib/index.do"
+    },
+    {
+      "id": "2141",
+      "name": "어린이도서관",
+      "region": "종로구",
+      "kind": "library",
+      "url": "https://childlib.sen.go.kr/childlib/index.do"
+    },
+    {
+      "id": "2161",
+      "name": "정독도서관",
+      "region": "종로구",
+      "kind": "library",
+      "url": "http://jdlib.sen.go.kr/jdlib_index.jsp"
+    },
+    {
+      "id": "2171",
+      "name": "종로도서관",
+      "region": "종로구",
+      "kind": "library",
+      "url": "https://jnlib.sen.go.kr/jnlib/index.do"
+    },
+    {
+      "id": "1081",
+      "name": "국회도서관",
+      "region": "영등포구",
+      "kind": "library",
+      "url": "https://dl.nanet.go.kr/"
+    },
+    {
+      "id": "2211",
+      "name": "영등포평생학습관",
+      "region": "영등포구",
+      "kind": "library",
+      "url": "https://ydpllc.sen.go.kr/ydpllc/index.do"
+    },
+    {
+      "id": "2201",
+      "name": "마포평생아현분관",
+      "region": "마포구",
+      "kind": "library",
+      "url": "https://ahyon.sen.go.kr/ahyon/index.do"
+    },
+    {
+      "id": "2191",
+      "name": "마포평생학습관",
+      "region": "마포구",
+      "kind": "library",
+      "url": "https://mpllc.sen.go.kr/mpllc/index.do"
+    },
+    {
+      "id": "1801",
+      "name": "고척도서관",
+      "region": "구로구",
+      "kind": "library",
+      "url": "https://gclib.sen.go.kr/gclib/index.do"
+    },
+    {
+      "id": "1821",
+      "name": "구로도서관",
+      "region": "구로구",
+      "kind": "library",
+      "url": "https://grlib.sen.go.kr/grlib/index.do"
+    },
+    {
+      "id": "1981",
+      "name": "서대문도서관",
+      "region": "서대문구",
+      "kind": "library",
+      "url": "https://sdmlib.sen.go.kr/sdmlib/index.do"
+    },
+    {
+      "id": "2221",
+      "name": "노원평생학습관",
+      "region": "노원구",
+      "kind": "library",
+      "url": "https://nwllc.sen.go.kr/nwllc/index.do"
+    },
+    {
+      "id": "2131",
+      "name": "양천도서관",
+      "region": "양천구",
+      "kind": "library",
+      "url": "https://yclib.sen.go.kr/yclib/index.do"
+    },
+    {
+      "id": "1811",
+      "name": "도봉도서관",
+      "region": "도봉구",
+      "kind": "library",
+      "url": "https://dblib.sen.go.kr/dblib/index.do"
+    },
+    {
+      "id": "1771",
+      "name": "강서도서관",
+      "region": "강서구",
+      "kind": "library",
+      "url": "https://gslib.sen.go.kr/gslib/index.do"
+    }
+  ]
+}
