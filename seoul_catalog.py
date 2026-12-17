@@ -12,9 +12,9 @@ import requests
 BASE_URL = "https://meta.seoul.go.kr/libseoul/index.php/"
 SOURCE_URL = BASE_URL + "default_search"
 PAGE_SIZE = 100
-BATCH_SIZE = 25  # The portal supports up to 30 targets in a deploy request.
 POLL_INTERVAL = 1.5
-BATCH_TIMEOUT = 35
+BATCH_TIMEOUT = 30
+IDLE_TIMEOUT = 10
 TARGETS = json.loads(Path(__file__).with_name("seoul_catalog_targets.json").read_text(encoding="utf-8"))["targets"]
 REGIONS = tuple(dict.fromkeys(target["region"] for target in TARGETS))
 
@@ -117,12 +117,15 @@ def parse_records(root, target):
 def search_batch(session, query, targets):
     params = search_params(query, targets)
     pending = {target["id"]: target for target in targets}
-    deadline = monotonic() + BATCH_TIMEOUT
+    started = monotonic()
+    deadline = started + BATCH_TIMEOUT
+    last_progress = started
     try:
-        first = request_xml(session, "deploy", params, read_timeout=20)
+        first = request_xml(session, "deploy", params, read_timeout=10)
     except CatalogError:
         # The upstream may still have started the query even if deploy timed out.
         first = None
+    last_progress = monotonic()
     if first is not None:
         records = first.findall("./resultdata/record")
         target_id = records[0].get("dbnum") if records else None
@@ -134,9 +137,10 @@ def search_batch(session, query, targets):
                 pass  # Retrieve the individual target after its status is confirmed.
             else:
                 pending.pop(target_id)
+                last_progress = monotonic()
                 yield CatalogUpdate(target, books, total)
 
-    while pending and monotonic() < deadline:
+    while pending and monotonic() < deadline and monotonic() - last_progress < IDLE_TIMEOUT:
         try:
             check = request_xml(session, "check", {"id": params["id"]})
         except CatalogError:
@@ -148,29 +152,37 @@ def search_batch(session, query, targets):
                 continue
             target = pending.pop(target_id)
             try:
+                last_progress = monotonic()
                 total = int(info.get("total", "-1"))
                 if total < 0:
                     raise CatalogError("도서관 응답 상태를 확인하지 못했습니다.")
                 if total == 0:
                     yield CatalogUpdate(target, [], 0)
                     continue
-                result = request_xml(session, "search", {**params, "dbnum": target_id})
+                result = request_xml(session, "search", {**params, "dbnum": target_id}, read_timeout=6)
                 books, total = parse_records(result, target)
                 yield CatalogUpdate(target, books, total)
             except (CatalogError, ValueError) as error:
                 yield CatalogUpdate(target, [], 0, str(error))
-            sleep(0.15)  # Cached result reads do not need to be sent at once.
+            last_progress = monotonic()
+            sleep(0.10)  # Cached result reads do not need to be sent at once.
         if pending:
             sleep(POLL_INTERVAL)
     for target in pending.values():
         yield CatalogUpdate(target, [], 0, "응답 대기 시간 초과 또는 확인 실패")
 
 
-def search_all(query):
+def search_all(query, on_batch=None):
     """Yield one verified catalog result at a time, in portal-sized batches."""
     with requests.Session() as session:
         session.headers.update({"X-Requested-With": "XMLHttpRequest", "Referer": SOURCE_URL})
-        for offset in range(0, len(TARGETS), BATCH_SIZE):
-            if offset:
-                sleep(3)
-            yield from search_batch(session, query, TARGETS[offset:offset + BATCH_SIZE])
+        # The registry is ordered by proximity to Suseo. The first five district
+        # catalogs start immediately; wider Seoul searches follow without waiting
+        # indefinitely for one unresponsive source.
+        batches = (TARGETS[:5], TARGETS[5:25], TARGETS[25:])
+        for index, batch in enumerate(batches):
+            if index:
+                sleep(2)
+            if on_batch:
+                on_batch(batch)
+            yield from search_batch(session, query, batch)
