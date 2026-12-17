@@ -44,4 +44,7 @@ def search_books(region, query, page):
         searcher = SEARCHERS[region]
     except KeyError as error:
         raise CatalogError("지원하지 않는 도서관 지역입니다.") from error
-    return searcher(query, page)
+    if region == "송파구":
+        return searcher(query, page)
+    books, total = searcher(query, page)
+    return books, total, "direct"

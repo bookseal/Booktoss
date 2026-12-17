@@ -23,7 +23,7 @@ BookToss는 서울의 강남구·서초구·송파구 통합도서관에 흩어�
 | --- | --- | --- |
 | 강남구 | HTTP POST 요청 및 HTML 파싱 | [강남구통합도서관](https://library.gangnam.go.kr/) |
 | 서초구 | 도서관 목록 및 JSON API 조회 | [서초구립도서관](https://public.seocholib.or.kr/) |
-| 송파구 | HTTP POST 요청 및 HTML 파싱 | [송파구통합도서관](https://www.splib.or.kr/) |
+| 송파구 | HTTP GET 및 HTML 파싱. 직접 검색 실패 시 서울시 통합검색 XML 응답 이용 | [송파구통합도서관](https://www.splib.or.kr/), [서울시 도서관 자료 통합검색](https://meta.seoul.go.kr/libseoul/index.php/default_search) |
 
 ## 작동 방식
 
@@ -33,7 +33,7 @@ flowchart TD
     B --> C[지역별 검색 어댑터]
     C --> D[강남구 HTML]
     C --> E[서초구 JSON]
-    C --> F[송파구 HTML]
+    C --> F[송파구 HTML / 서울시 XML]
     D --> G[공통 형식으로 변환]
     E --> G
     F --> G
@@ -41,7 +41,7 @@ flowchart TD
     H --> I[대출 가능 필터와 도서 카드]
 ```
 
-현재 검색은 Python의 HTTP 요청과 HTML/JSON 파싱으로 처리합니다. 별도의 LLM API 키나 지도 API 키 없이 실행할 수 있습니다. 도서관 좌표와 수서역 좌표를 이용해 Haversine 공식으로 직선거리를 계산합니다.
+현재 검색은 Python의 HTTP 요청과 HTML/JSON/XML 파싱으로 처리합니다. 별도의 LLM API 키나 지도 API 키 없이 실행할 수 있습니다. 도서관 좌표와 수서역 좌표를 이용해 Haversine 공식으로 직선거리를 계산합니다.
 
 ### 기술 스택
 
@@ -63,7 +63,7 @@ Booktoss/
 ├── catalogs.py               # 지역별 검색 어댑터 연결
 ├── gangnam.py                # 강남구 검색 및 HTML 파싱
 ├── seocho.py                 # 서초구 검색 및 JSON 처리
-├── songpa.py                 # 송파구 검색 및 HTML 파싱
+├── songpa.py                 # 송파구 직접 검색 및 서울시 통합검색 대체 경로
 ├── library_coordinates.json  # 수서역과 도서관 위도·경도
 ├── library_locations.json    # 도서관 주소·전화번호
 ├── catalog.css               # 앱 스타일
@@ -119,7 +119,7 @@ PR 본문에는 바꾼 내용과 이유, 관련 Issue 번호, 검증 방법과 �
 ### 3. 기여 아이디어
 
 - 더 많은 지역의 통합도서관 검색 지원
-- 송파구 검색의 운영 환경 연결 문제 조사
+- 송파구 직접 검색의 운영 환경 연결 안정화
 - 도서관 좌표 보완 및 검색 기준 위치 설정
 - 검색 결과의 정확도와 대출 상태 분류 개선
 - 모바일 사용성, 도서 카드, 접근성 개선
@@ -128,7 +128,7 @@ PR 본문에는 바꾼 내용과 이유, 관련 Issue 번호, 검증 방법과 �
 ## 개발 시 확인할 사항
 
 - 검색 결과가 없는 경우, 대출 상태가 다양한 경우, 일부 지역에서 오류가 발생하는 경우를 확인합니다.
-- 지역별 어댑터는 `title`, `author`, `library`, `room`, `call_number`, `status`, `cover_url`, `detail_url` 필드를 가진 도서 목록과 전체 검색 건수를 반환합니다.
+- 지역별 어댑터는 `title`, `author`, `library`, `room`, `call_number`, `status`, `cover_url`, `detail_url` 필드를 가진 도서 목록과 전체 검색 건수를 반환합니다. 통합 검색 어댑터(`catalogs.py`)는 검색 경로도 함께 반환합니다.
 - 도서관 사이트의 부담을 고려합니다. 현재 검색 결과는 60초간 캐시하며 앱 내 검색 요청 사이에 3초 간격을 둡니다. 요청 빈도와 제한을 바꾸기 전에 실제 사이트에 미치는 영향을 검토해 주세요.
 - 개인 정보나 API 키를 커밋, Issue, PR에 포함하지 않습니다.
 
@@ -137,7 +137,7 @@ PR 본문에는 바꾼 내용과 이유, 관련 Issue 번호, 검증 방법과 �
 - 검색원별 처음 100건을 가져오므로 전체 소장 자료를 모두 표시하지 못할 수 있습니다.
 - 도서관 대출 상태는 수시로 바뀔 수 있습니다. 방문 전 공식 사이트에서 확인해 주세요.
 - 현재 위치 기준은 수서역으로 고정되어 있습니다. 표시 거리는 도서관 좌표를 바탕으로 계산한 직선거리의 근사값입니다.
-- Streamlit Cloud에서 송파구 사이트로 연결할 때 시간 초과가 발생한 이력이 있습니다. 관련 지역의 직접 검색 링크가 제공되며, 다른 지역의 결과도 함께 확인할 수 있습니다.
+- Streamlit Cloud에서 송파구 직접 검색이 실패하면 서울시 도서관 자료 통합검색(송파구 15개 도서관)을 이용합니다. 검색 방식과 결과 건수가 직접 검색과 다를 수 있고, 대출 상태가 없는 기록은 상태 미확인으로 표시합니다.
 - 도서관 측 검색 방식이나 응답 형식이 바뀌면 어댑터 수정이 필요할 수 있습니다.
 
 도서관 위치 좌표는 일부 주소의 근사 위치를 포함하며, [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)의 지도 자료를 활용합니다.

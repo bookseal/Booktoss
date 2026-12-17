@@ -4,14 +4,14 @@
         <li class="bt-flow-step">
             <h3>세 곳에 검색 요청</h3>
             <p>강남구·송파구·서초구 통합도서관에 검색하고 각 결과에서 최대 100건을 가져옵니다.</p>
-            <pre><code>강남·송파: POST 폼
-서초: JSON API</code></pre>
+            <pre><code>강남: POST · 서초: JSON API
+송파: GET · 서울시 통합검색 대체</code></pre>
         </li>
         <li class="bt-flow-step">
             <h3>결과 형식 변환</h3>
-            <p>HTML 또는 JSON 결과에서 도서와 소장관, 대출 상태를 읽습니다.</p>
+            <p>HTML, JSON 또는 XML 결과에서 도서와 소장관, 대출 상태를 읽습니다.</p>
             <pre><code>강남·송파: HTML 파싱
-서초: JSON 필드 매핑</code></pre>
+서초: JSON · 서울시: XML 필드 매핑</code></pre>
         </li>
         <li class="bt-flow-step">
             <h3>가까운 순으로 정렬</h3>

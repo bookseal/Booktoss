@@ -13,6 +13,7 @@ import streamlit as st
 
 from catalogs import REGIONS, search_books, source_url
 from gangnam import CatalogError
+from songpa import META_SOURCE, META_SOURCE_URL
 
 KST = timezone(timedelta(hours=9))
 LIBRARIES = json.loads(Path(__file__).with_name("library_locations.json").read_text(encoding="utf-8"))
@@ -45,8 +46,8 @@ def lookup(region, query, page):
         if delay > 0:
             sleep(delay)
         try:
-            books, total = search_books(region, query, page)
-            return books, total, datetime.now(KST)
+            books, total, source = search_books(region, query, page)
+            return books, total, datetime.now(KST), source
         finally:
             state["next_request"] = monotonic() + 3
     finally:
@@ -89,6 +90,7 @@ def book_card(book, region):
         location = quote(f"서울 {region} {canonical_name}", safe="")
         links.append(f'<a href="https://map.naver.com/p/search/{location}" target="_blank" rel="noopener">네이버 지도에서 위치 보기</a>')
     room_line = f"<span>{room}</span>" if room else ""
+    source_line = '<span>서울시 통합검색 제공</span>' if book.get("catalog_source") == META_SOURCE else ""
     branch_line = ""
     if branch:
         address = escape(branch["address"])
@@ -101,7 +103,7 @@ def book_card(book, region):
         <div class="bt-card-body">
             <h3>{title}</h3>
             {author_line}
-            <div class="bt-location"><strong>{library}</strong>{distance_line}{room_line}{call_number_line}</div>
+            <div class="bt-location"><strong>{library}</strong>{distance_line}{room_line}{call_number_line}{source_line}</div>
             {branch_line}
             {actions}
         </div>
@@ -147,6 +149,8 @@ def render_region_status(panel, query, statuses):
         detail = ""
         if state == "success":
             detail = f'<p>{status["count"]:,}건 수신 · 대출 가능 {status["available"]:,}건</p>'
+            if status.get("source") == META_SOURCE:
+                detail += f'<p>직접 연결 실패 · 서울시 통합검색 경유 · 상태 미확인 {status["unknown"]:,}건</p><a href="{META_SOURCE_URL}" target="_blank" rel="noopener">서울시 통합검색 ↗</a>'
         elif state == "error":
             url = escape(source_url(region, query))
             detail = f'<p>{escape(status["message"])}</p><a href="{url}" target="_blank" rel="noopener">직접 검색 ↗</a>'
@@ -196,17 +200,20 @@ def run_combined_search(query, progress, summary, results):
         statuses[region] = {"state": "running"}
         render_region_status(progress, query, statuses)
         try:
-            region_books, total, region_checked_at = lookup(region, query, 1)
+            region_books, total, region_checked_at, source = lookup(region, query, 1)
             checked_at = max(checked_at, region_checked_at) if checked_at else region_checked_at
             totals.append(total if total is not None else len(region_books))
             for book in region_books:
                 item = dict(book)
                 item["region"] = region
+                item["catalog_source"] = source
                 item["distance_km"] = straight_line_distance_km(region, item["library"])
                 books.append(item)
             statuses[region] = {
                 "state": "success",
                 "count": len(region_books),
+                "source": source,
+                "unknown": sum(loan_class(book["status"]) == "unknown" for book in region_books),
                 "available": sum(loan_class(book["status"]) == "available" for book in region_books),
             }
         except CatalogError as error:
@@ -270,7 +277,7 @@ if not st.session_state.get("search_started"):
     <li class="bt-service-card"><img src="{service_icon("nginx.svg")}" alt="" aria-hidden="true"><h4>NGINX</h4><p class="bt-service-type">역방향 프록시</p><p>이전 데모 HTTPS 요청 전달</p></li>
     <li class="bt-service-card"><img src="{service_icon("ssl.svg")}" alt="" aria-hidden="true"><h4>SSL 자동화</h4><p class="bt-service-type">TLS 인증서 자동화</p><p>이전 데모 인증서 발급과 갱신</p></li>
   </ul>
-  <p class="bt-service-note">검색 흐름: 세 통합도서관 검색 · 검색원별 최대 100건 · 수서역 기준 직선거리순 정렬 · 검색 결과 60초 캐시</p>
+  <p class="bt-service-note">검색 흐름: 세 통합도서관 검색 · 송파구 직접 연결 실패 시 서울시 통합검색 이용 · 검색원별 최대 100건 · 수서역 기준 직선거리순 정렬 · 검색 결과 60초 캐시</p>
   <p class="bt-service-legacy">주소 위치를 기준으로 계산한 대략적인 직선거리입니다. 일부 지점은 주소·지도 자료상 위치가 근사치일 수 있습니다. 좌표 자료: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>.</p>
   <p class="bt-service-legacy">이전 데모 주소: <a href="https://booktoss.bit-habit.com" target="_blank" rel="noopener">booktoss.bit-habit.com</a> · 현재 중단 안내</p>
 </section>
