@@ -214,18 +214,12 @@ def choose_region():
     choose_station()
 
 
-def reset_origin():
-    st.session_state["station_region"] = DEFAULT_STATION_REGION
-    st.session_state["station_choice"] = DEFAULT_STATION_LABEL
-    choose_station()
-
-
 location_changed = st.session_state.pop("origin_changed", False)
 if "station_choice" not in st.session_state or (st.session_state["station_choice"] not in STATIONS and st.session_state["station_choice"] is not None):
     st.session_state["station_choice"] = None if st.session_state.get("current_location") else DEFAULT_STATION_LABEL
 if st.session_state.get("station_region") not in STATIONS_BY_REGION:
     st.session_state["station_region"] = STATION_REGIONS.get(st.session_state["station_choice"], DEFAULT_STATION_REGION)
-region_column, station_column, location_column, reset_column = st.columns([1.2, 3, 1.3, 1.2], vertical_alignment="bottom")
+region_column, station_column, location_column = st.columns([1.2, 3, 1.3], vertical_alignment="bottom")
 with location_column:
     location_event = location_button(key="location_button", on_location_change=lambda: None).location
 if location_event:
@@ -237,10 +231,6 @@ if location_event:
         location_changed = True
     else:
         st.session_state["location_error"] = "현재 위치를 확인하지 못했습니다. 브라우저 위치 권한을 확인하고 다시 시도해 주세요."
-with reset_column:
-    st.button("수서역 기준으로", on_click=reset_origin,
-              disabled=st.session_state["station_choice"] == DEFAULT_STATION_LABEL,
-              use_container_width=True)
 with region_column:
     st.selectbox("지역", options=list(STATIONS_BY_REGION), index=None,
                  key="station_region", placeholder="지역 선택", on_change=choose_region)
