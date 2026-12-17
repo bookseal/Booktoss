@@ -59,10 +59,12 @@ def parse_response(soup, target):
     return CatalogUpdate(target, books, total)
 
 
-def search_education(query, target):
+def search_education(query, target, search_field="all"):
     params = {key: "" for key in EMPTY_FIELDS}
-    params.update(menu_idx=10, viewPage=1, title=query, booktype="BOOK", libraryCodes=target["code"],
+    params.update(menu_idx=10, viewPage=1, booktype="BOOK", libraryCodes=target["code"],
                   _libraryCodes="on", sortField="NONE", sortType="ASC", rowCount=PAGE_SIZE)
+    # The education portal's basic search is a title search; author is a separate native field.
+    params["author" if search_field == "author" else "title"] = query
     try:
         with requests.Session() as session:
             session.headers.update(HEADERS)

@@ -164,18 +164,21 @@ def get_city_page(session, target, params):
     return BeautifulSoup(response.content, "html.parser")
 
 
-def search_city(query, target):
+def search_city(query, target, search_field="all"):
     params = {"searchType": "SIMPLE", "searchKeyword": query, "searchRecordCount": PAGE_SIZE, "currentPageNo": 1}
+    search_key = {"all": "ALL", "title": "TITLE", "author": "AUTHOR"}[search_field]
     if target["id"] == "seongnam":
-        params.update(searchCategory="BOOK", searchKey="ALL", searchPbLibrary="ALL")
+        params.update(searchCategory="BOOK", searchKey=search_key, searchPbLibrary="ALL")
     elif target["id"] == "hanam":
-        params.update(searchCategory="ALL", searchKey="ALL")
+        params.update(searchCategory="ALL", searchKey=search_key)
     elif target["id"] == "namyangju":
-        params.update(searchCategory="ALL", searchKey="ALL", searchLibrary="ALL")
-    elif target["id"] == "guri":
-        params.update(searchManageCode="ALL", searchDisplay=80)
+        params.update(searchCategory="ALL", searchKey=search_key, searchLibrary="ALL")
     else:
-        params.update(searchManageCode="ALL")
+        params.update(searchManageCode="ALL", searchDisplay=80)
+        if search_field != "all":
+            params.update(searchType="ADVANCED", searchKeyword="")
+            field = {"title": "searchAdvTitle", "author": "searchAdvAuthor"}[search_field]
+            params[field] = query
     try:
         with requests.Session() as session:
             session.headers.update({"User-Agent": "Mozilla/5.0", "Referer": target["url"]})
@@ -183,7 +186,7 @@ def search_city(query, target):
                 session.mount("https://lib.nyj.go.kr/", NamyangjuTLSAdapter())
             parser = {"gwacheon": parse_gwacheon, "guri": parse_guri}.get(target["id"], parse_jnet)
             books, total = parser(get_city_page(session, target, params), target)
-            if target["id"] == "guri" and total > 80 and len(books) == 80:
+            if target["id"] in ("guri", "gwacheon") and total > 80 and len(books) == 80:
                 params["currentPageNo"] = 2
                 more, _ = parser(get_city_page(session, target, params), target)
                 books.extend(more)
