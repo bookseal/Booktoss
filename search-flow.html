@@ -3,22 +3,22 @@
     <ol class="bt-flow-steps">
         <li class="bt-flow-step">
             <h3>가까운 도서관 먼저 검색</h3>
-            <p>수서역 인근 서울·경기 도서관부터 조회하고 서울 전체로 검색을 넓힙니다.</p>
+            <p>수서역 인근 자치구부터 조회합니다. 현재 위치를 사용하거나 검색 결과에서 서울 전체로 범위를 넓힐 수 있습니다.</p>
             <pre><code>서울시 도서관 자료 통합검색
-서울 50개 + 경기 3개 검색원</code></pre>
+인근 검색 · 서울 전체로 확대</code></pre>
         </li>
         <li class="bt-flow-step">
             <h3>결과 형식 변환</h3>
-            <p>XML 및 HTML 응답에서 도서 제목, 소장관, 청구기호와 대출 상태를 읽습니다.</p>
-            <pre><code>XML · HTML 파싱
+            <p>XML 응답에서 도서 제목, 소장관, 청구기호와 대출 상태를 읽습니다.</p>
+            <pre><code>XML 파싱
 대출 상태 확인</code></pre>
         </li>
         <li class="bt-flow-step">
             <h3>가까운 순으로 정렬</h3>
-            <p>각 소장관과 수서역 사이의 직선거리를 계산해 한 목록으로 보여줍니다.</p>
+            <p>각 소장관과 기준 위치 사이의 직선거리를 계산해 한 목록으로 보여줍니다.</p>
             <div class="bt-flow-example">
                 <strong>어린 왕자</strong>
-                <span>도서관명 · 수서역에서 직선 1.2km</span>
+                <span>도서관명 · 기준 위치에서 직선 1.2km</span>
                 <span class="bt-status bt-available">대출 가능</span>
             </div>
         </li>

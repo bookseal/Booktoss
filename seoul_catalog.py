@@ -172,14 +172,13 @@ def search_batch(session, query, targets):
         yield CatalogUpdate(target, [], 0, "응답 대기 시간 초과 또는 확인 실패")
 
 
-def search_all(query, on_batch=None):
+def search_all(query, targets=TARGETS, on_batch=None):
     """Yield one verified catalog result at a time, in portal-sized batches."""
     with requests.Session() as session:
         session.headers.update({"X-Requested-With": "XMLHttpRequest", "Referer": SOURCE_URL})
-        # The registry is ordered by proximity to Suseo. The first five district
-        # catalogs start immediately; wider Seoul searches follow without waiting
-        # indefinitely for one unresponsive source.
-        batches = (TARGETS[:5], TARGETS[5:25], TARGETS[25:])
+        # The portal supports up to 30 sources per request. Limit each batch
+        # to 25 and preserve the selected order.
+        batches = [targets[index:index + 25] for index in range(0, len(targets), 25)]
         for index, batch in enumerate(batches):
             if index:
                 sleep(2)

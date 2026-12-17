@@ -8,6 +8,8 @@ import re
 
 DATA = json.loads(Path(__file__).with_name("seoul_library_directory.json").read_text(encoding="utf-8"))
 STATION = DATA["station"]
+DEFAULT_REGIONS = ("강남구", "서초구", "송파구", "광진구")
+NEARBY_RADIUS_KM = 5
 ALIASES = {
     ("하남시", "하남미사도서관"): "하남시미사도서관",
     ("강남구", "논현문화마루(별관)"): "논현문화마루도서관(별관)",
@@ -86,10 +88,22 @@ def find_library(region, name):
     return unambiguous(MAP.get(normalize(name), []))
 
 
-def distance_km(location):
+def distance_km(location, origin=STATION):
     if location is None:
         return None
-    lat1, lon1 = radians(STATION["lat"]), radians(STATION["lon"])
+    lat1, lon1 = radians(origin["lat"]), radians(origin["lon"])
     lat2, lon2 = radians(location["lat"]), radians(location["lon"])
     value = sin((lat2 - lat1) / 2) ** 2 + cos(lat1) * cos(lat2) * sin((lon2 - lon1) / 2) ** 2
-    return 6371.0088 * 2 * asin(sqrt(value))
+    return 6371.0088 * 2 * asin(sqrt(min(1, value)))
+
+
+def nearby_regions(origin, regions):
+    """Find Seoul districts with a known library within the nearby radius."""
+    nearest = {}
+    for library in DATA["libraries"]:
+        region = library["region"]
+        if region in regions:
+            distance = distance_km(library, origin)
+            if distance <= NEARBY_RADIUS_KM:
+                nearest[region] = min(distance, nearest.get(region, float("inf")))
+    return tuple(sorted(nearest, key=nearest.get))
