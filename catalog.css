@@ -183,6 +183,7 @@
 .bt-source-error .bt-source-icon { color: #fff; background: #a63730; }
 .bt-search-source p { margin: .55rem 0 0; font-size: .8rem; color: #46584f; line-height: 1.45; }
 .bt-search-source a { display: inline-block; margin-top: .4rem; font-size: .8rem; color: #942e28; text-underline-offset: .15em; }
+.bt-source-success a { color: #215636; }
 @media (prefers-reduced-motion: no-preference) {
     .bt-source-running .bt-source-icon { animation: bt-search-spin .9s linear infinite; }
 }
