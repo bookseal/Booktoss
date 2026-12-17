@@ -13,7 +13,7 @@ from seoul_catalog import CatalogError, CatalogUpdate, PAGE_SIZE, safe_url
 
 TARGETS = (
     {"id": "namyangju", "provider": "city", "name": "남양주시도서관", "region": "남양주시", "url": "https://lib.nyj.go.kr/jyy/plusSearchResultList.do"},
-    {"id": "guri", "provider": "city", "name": "구리시립도서관", "region": "구리시", "url": "https://www.gurilib.go.kr/inlib/program/searchResultList.do"},
+    {"id": "guri", "provider": "city", "name": "구리시립도서관", "region": "구리시", "url": "https://www.gurilib.go.kr/inlib/menu/10018/program/30001/searchResultList.do"},
     {"id": "seongnam", "provider": "city", "name": "성남시립도서관", "region": "성남시", "url": "https://www.snlib.go.kr/intro/plusSearchResultList.do"},
     {"id": "hanam", "provider": "city", "name": "하남시립도서관", "region": "하남시", "url": "https://www.hanamlib.go.kr/kolaseek/search/plusSearchResultList.do"},
     {"id": "gwacheon", "provider": "city", "name": "과천시도서관", "region": "과천시", "url": "https://www.gclib.go.kr/lib/program/searchResultList.do"},
@@ -148,6 +148,22 @@ class NamyangjuTLSAdapter(HTTPAdapter):
         return super().init_poolmanager(*args, **kwargs)
 
 
+def get_city_page(session, target, params):
+    try:
+        response = session.get(target["url"], params=params, timeout=(4, 10))
+    except requests.exceptions.SSLError:
+        raise
+    except requests.exceptions.ConnectionError:
+        if target["id"] != "guri":
+            raise
+        # Both hostnames serve the city's same public catalog. Retry a failed
+        # connection once using the other official hostname.
+        alternate_url = target["url"].replace("www.gurilib.go.kr", "gurilib.go.kr", 1)
+        response = session.get(alternate_url, params=params, timeout=(4, 10))
+    response.raise_for_status()
+    return BeautifulSoup(response.content, "html.parser")
+
+
 def search_city(query, target):
     params = {"searchType": "SIMPLE", "searchKeyword": query, "searchRecordCount": PAGE_SIZE, "currentPageNo": 1}
     if target["id"] == "seongnam":
@@ -166,18 +182,22 @@ def search_city(query, target):
             if target["id"] == "namyangju":
                 session.mount("https://lib.nyj.go.kr/", NamyangjuTLSAdapter())
             parser = {"gwacheon": parse_gwacheon, "guri": parse_guri}.get(target["id"], parse_jnet)
-            response = session.get(target["url"], params=params, timeout=(4, 10))
-            response.raise_for_status()
-            books, total = parser(BeautifulSoup(response.content, "html.parser"), target)
+            books, total = parser(get_city_page(session, target, params), target)
             if target["id"] == "guri" and total > 80 and len(books) == 80:
                 params["currentPageNo"] = 2
-                response = session.get(target["url"], params=params, timeout=(4, 10))
-                response.raise_for_status()
-                more, _ = parser(BeautifulSoup(response.content, "html.parser"), target)
+                more, _ = parser(get_city_page(session, target, params), target)
                 books.extend(more)
             books = books[:PAGE_SIZE]
         if total and not books:
             raise CatalogError("도서관 검색 결과의 형식을 확인하지 못했습니다.")
         return CatalogUpdate(target, books, total)
+    except requests.exceptions.SSLError:
+        return CatalogUpdate(target, [], 0, "도서관 HTTPS 인증서 검증 실패")
+    except requests.exceptions.Timeout:
+        return CatalogUpdate(target, [], 0, "도서관 연결 또는 응답 시간 초과")
+    except requests.exceptions.HTTPError as error:
+        return CatalogUpdate(target, [], 0, f"도서관 HTTP 응답 오류 ({error.response.status_code})")
+    except requests.exceptions.ConnectionError:
+        return CatalogUpdate(target, [], 0, "도서관 서버 연결 실패")
     except (requests.RequestException, CatalogError, ValueError) as error:
         return CatalogUpdate(target, [], 0, str(error) if isinstance(error, CatalogError) else "도서관 연결 또는 응답 확인 실패")
