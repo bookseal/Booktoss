@@ -3,16 +3,14 @@
 from datetime import datetime, timedelta, timezone
 from base64 import b64encode
 from html import escape
-from collections import OrderedDict
 from pathlib import Path
-from threading import Lock
-from time import monotonic, sleep
+from time import monotonic
 from urllib.parse import quote
 
 import streamlit as st
 
-from seoul_catalog import TARGETS, REGIONS, SOURCE_URL, CatalogUpdate, search_all
-from library_directory import find_library, distance_km
+from seoul_catalog import SOURCE_URL
+from search_jobs import TARGETS, REGIONS, SearchJobs
 
 KST = timezone(timedelta(hours=9))
 SOURCE_COUNT = len(TARGETS)
@@ -20,38 +18,8 @@ RESULT_PAGE_SIZE = 100
 
 
 @st.cache_resource
-def catalog_gate():
-    return Lock(), {"next_request": 0.0, "cache": OrderedDict()}
-
-
-def stream_search(query):
-    lock, state = catalog_gate()
-    if not lock.acquire(blocking=False):
-        for target in TARGETS:
-            yield CatalogUpdate(target, [], 0, "다른 검색이 진행 중입니다. 잠시 뒤 다시 검색해 주세요.")
-        return
-    try:
-        cache = state["cache"]
-        now = monotonic()
-        if query in cache and now - cache[query][0] < 60:
-            yield from cache[query][1]
-            return
-        delay = state["next_request"] - now
-        if delay > 0:
-            sleep(delay)
-        updates = []
-        try:
-            for update in search_all(query):
-                updates.append(update)
-                yield update
-            cache[query] = (monotonic(), updates)
-            cache.move_to_end(query)
-            while len(cache) > 16:
-                cache.popitem(last=False)
-        finally:
-            state["next_request"] = monotonic() + 3
-    finally:
-        lock.release()
+def search_manager():
+    return SearchJobs()
 
 
 def loan_class(status):
@@ -87,7 +55,8 @@ def book_card(book, region):
     if book["detail_url"]:
         links.append(f'<a href="{escape(book["detail_url"])}" target="_blank" rel="noopener">도서 상세</a>')
     if book["library"] and "," not in book["library"]:
-        location = quote(f"서울 {region} {canonical_name}", safe="")
+        province = "경기" if region.endswith("시") else "서울"
+        location = quote(f"{province} {region} {canonical_name}", safe="")
         links.append(f'<a href="https://map.naver.com/p/search/{location}" target="_blank" rel="noopener">네이버 지도에서 위치 보기</a>')
     room_line = f"<span>{room}</span>" if room else ""
     source_line = f'<span>{escape(region)}</span>'
@@ -130,11 +99,14 @@ def create_statuses():
     }
 
 
-def render_region_status(panel, statuses):
+def render_region_status(panel, statuses, active_targets):
+    active_regions = {target["region"] for target in TARGETS if target["id"] in active_targets}
     cards = []
     for region, state in statuses.items():
         finished = state["completed"] == state["expected"]
-        if not finished:
+        if not finished and region not in active_regions:
+            css, icon, label = "waiting", "–", "대기 중"
+        elif not finished:
             css, icon, label = "running", "", "검색 중"
         elif len(state["errors"]) == state["expected"]:
             css, icon, label = "error", "!", "응답 미확인"
@@ -162,8 +134,8 @@ def render_region_status(panel, statuses):
     completed = sum(state["completed"] for state in statuses.values())
     panel.html(f"""
         <section class="bt-search-progress" aria-label="지역별 검색 상태" role="status">
-            <div class="bt-progress-heading"><strong>서울 25개 자치구 검색 상태</strong><span>{completed} / {SOURCE_COUNT}개 검색원 처리</span></div>
-            <ul class="bt-search-sources" tabindex="0" aria-label="25개 자치구 검색 상태 목록">{"".join(cards)}</ul>
+            <div class="bt-progress-heading"><strong>서울·경기 검색 상태</strong><span>{completed} / {SOURCE_COUNT}개 검색원 처리</span></div>
+            <ul class="bt-search-sources" tabindex="0" aria-label="28개 지역 검색 상태 목록">{"".join(cards)}</ul>
         </section>
     """)
 
@@ -185,13 +157,11 @@ def render_books(summary, results, books, total, available_only, searching=False
     return len(shown)
 
 
-def run_combined_search(query, progress, summary, results):
+def collect_results(updates):
     books = []
     total = 0
     statuses = create_statuses()
-    render_region_status(progress, statuses)
-    render_books(summary, results, books, total, True, searching=True)
-    for update in stream_search(query):
+    for update in updates:
         target = update.target
         state = statuses[target["region"]]
         state["completed"] += 1
@@ -200,27 +170,22 @@ def run_combined_search(query, progress, summary, results):
         else:
             total += update.total
             state["count"] += len(update.books)
-            for raw in update.books:
-                book = dict(raw)
-                book["branch"] = find_library(book["region"], book["library"])
-                book["distance_km"] = distance_km(book["branch"])
-                books.append(book)
+            books.extend(update.books)
+            for book in update.books:
                 state["available"] += loan_class(book["status"]) == "available"
                 state["unknown"] += loan_class(book["status"]) == "unknown"
-            books.sort(key=lambda book: (
-                book["distance_km"] is None,
-                book["distance_km"] if book["distance_km"] is not None else float("inf"),
-                book["title"].casefold(),
-            ))
-        render_region_status(progress, statuses)
-        render_books(summary, results, books, total, True, searching=True)
-    st.session_state["seoul_catalog_result"] = query, books, total, datetime.now(KST), statuses
+    books.sort(key=lambda book: (
+        book["distance_km"] is None,
+        book["distance_km"] if book["distance_km"] is not None else float("inf"),
+        book["title"].casefold(),
+    ))
+    return books, total, statuses
 
 
 st.html("""
 <header class="bt-hero">
     <h1>BookToss</h1>
-    <p>서울 25개 자치구 도서관에서 찾고 수서역에서 가까운 순서로 보여드려요</p>
+    <p>서울 25개 구와 경기 인근 3개 시에서 찾고 수서역에서 가까운 순서로 보여드려요</p>
 </header>
 """)
 with st.form("catalog-search", border=False):
@@ -254,8 +219,8 @@ if not st.session_state.get("search_started"):
   <ul class="bt-service-grid bt-service-grid-tech">
     <li class="bt-service-card"><img src="{service_icon("python.svg")}" alt="" aria-hidden="true"><h4>Python</h4><p class="bt-service-type">프로그래밍 언어</p><p>검색 요청과 결과 처리 로직 작성</p></li>
     <li class="bt-service-card"><img src="{service_icon("streamlit.svg")}" alt="" aria-hidden="true"><h4>Streamlit</h4><p class="bt-service-type">웹 앱 프레임워크</p><p>Python 기반 검색 화면 구성</p></li>
-    <li class="bt-service-card"><img src="{service_icon("http.svg")}" alt="" aria-hidden="true"><h4>Requests</h4><p class="bt-service-type">HTTP 클라이언트 라이브러리</p><p>서울시 통합검색에 검색 요청 전송</p></li>
-    <li class="bt-service-card"><img src="{service_icon("html.svg")}" alt="" aria-hidden="true"><h4>ElementTree</h4><p class="bt-service-type">Python XML 파서</p><p>서울시 통합검색 결과에서 도서 정보 추출</p></li>
+    <li class="bt-service-card"><img src="{service_icon("http.svg")}" alt="" aria-hidden="true"><h4>Requests</h4><p class="bt-service-type">HTTP 클라이언트 라이브러리</p><p>서울시 통합검색 및 경기 도서관에 요청 전송</p></li>
+    <li class="bt-service-card"><img src="{service_icon("html.svg")}" alt="" aria-hidden="true"><h4>ElementTree · Beautiful Soup</h4><p class="bt-service-type">XML·HTML 파서</p><p>서울시 XML 및 경기 HTML 결과 처리</p></li>
   </ul>
   <h3>배포와 운영</h3>
   <ul class="bt-service-grid bt-service-grid-ops">
@@ -265,7 +230,7 @@ if not st.session_state.get("search_started"):
     <li class="bt-service-card"><img src="{service_icon("nginx.svg")}" alt="" aria-hidden="true"><h4>NGINX</h4><p class="bt-service-type">역방향 프록시</p><p>이전 데모 HTTPS 요청 전달</p></li>
     <li class="bt-service-card"><img src="{service_icon("ssl.svg")}" alt="" aria-hidden="true"><h4>SSL 자동화</h4><p class="bt-service-type">TLS 인증서 자동화</p><p>이전 데모 인증서 발급과 갱신</p></li>
   </ul>
-  <p class="bt-service-note">검색 흐름: 서울시 통합검색 · 25개 자치구 및 별도 공공도서관 검색원 · 검색원별 최대 100건 · 수서역 기준 직선거리순 정렬 · 검색 결과 60초 캐시</p>
+  <p class="bt-service-note">검색 흐름: 서울시 통합검색 · 성남·하남·과천 직접 검색 · 가까운 지역 우선 조회 · 검색원별 최대 100건 · 수서역 기준 직선거리순 정렬 · 검색 결과 60초 캐시</p>
   <p class="bt-service-legacy">주소 위치를 기준으로 계산한 대략적인 직선거리입니다. 일부 지점은 주소·지도 자료상 위치가 근사치일 수 있습니다. 좌표 자료: <a href="https://lib.seoul.go.kr/slibsrch/main" target="_blank" rel="noopener">서울도서관</a> · <a href="https://www.data.go.kr/data/15013109/standard.do" target="_blank" rel="noopener">전국도서관표준데이터</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>.</p>
   <p class="bt-service-legacy">이전 데모 주소: <a href="https://booktoss.bit-habit.com" target="_blank" rel="noopener">booktoss.bit-habit.com</a> · 현재 중단 안내</p>
 </section>
@@ -277,38 +242,50 @@ new_query = title.strip() if submitted else ""
 if submitted and not new_query:
     st.warning("제목, 저자 또는 ISBN을 입력해 주세요.")
 
-saved_result = st.session_state.get("seoul_catalog_result")
-if new_query or saved_result:
-    query = new_query or saved_result[0]
-    st.subheader(f"‘{query}’ 서울 도서관 검색 결과")
-    progress = st.empty()
-    filter_panel = st.empty()
-    summary = st.empty()
-    results = st.empty()
-
-    if new_query:
-        st.session_state.pop("seoul_catalog_result", None)
+if new_query:
+    job = search_manager().get_or_start(new_query)
+    if job is None:
+        st.warning("검색 대기열이 가득 찼습니다. 잠시 뒤 다시 검색해 주세요.")
+    else:
+        st.session_state["active_job"] = job
         st.session_state["available_only"] = True
         st.session_state["visible_count"] = RESULT_PAGE_SIZE
-        filter_panel.caption("대출 가능한 도서만 표시 중")
-        run_combined_search(new_query, progress, summary, results)
-        saved_result = st.session_state["seoul_catalog_result"]
 
-    query, books, total, checked_at, statuses = saved_result
-    render_region_status(progress, statuses)
-    st.session_state.setdefault("available_only", True)
-    st.session_state.setdefault("visible_count", RESULT_PAGE_SIZE)
-    if books:
-        available_only = filter_panel.checkbox("대출 가능한 도서만 보기", key="available_only")
-    else:
-        available_only = True
-        filter_panel.empty()
-    limit = st.session_state["visible_count"]
-    shown_count = render_books(summary, results, books, total, available_only, limit=limit)
-    if shown_count > limit:
-        if st.button(f"{min(RESULT_PAGE_SIZE, shown_count - limit)}건 더 보기"):
-            st.session_state["visible_count"] += RESULT_PAGE_SIZE
-            st.rerun()
-    st.caption(f"확인 시각 {checked_at:%Y-%m-%d %H:%M:%S} (한국시간) · 대출 상태는 바뀔 수 있습니다.")
-    st.caption("거리 기준: 수서역 직선거리(근사치) · 좌표 자료: [서울도서관](https://lib.seoul.go.kr/slibsrch/main), [전국도서관표준데이터](https://www.data.go.kr/data/15013109/standard.do), [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)")
-    st.link_button("서울시 도서관 자료 통합검색에서 확인", SOURCE_URL)
+job = st.session_state.get("active_job")
+if job:
+    initial = job.snapshot()
+    was_running = initial[3] is None
+
+    @st.fragment(run_every=1 if was_running else None)
+    def search_results():
+        updates, started, first_result, finished, checked_at, active_targets = job.snapshot()
+        searching = finished is None
+        if was_running and not searching:
+            st.rerun()  # Stop polling once the background search finishes.
+        books, total, statuses = collect_results(updates)
+        st.subheader(f"‘{job.query}’ 도서관 검색 결과")
+        progress = st.empty()
+        render_region_status(progress, statuses, active_targets)
+        if started is None:
+            st.caption("검색 요청 대기 중입니다.")
+        else:
+            elapsed = (finished or monotonic()) - started
+            first_label = f" · 첫 수신 {first_result - started:.1f}초" if first_result is not None else ""
+            st.caption(f"{'검색 중' if searching else '검색 종료'} · {elapsed:.1f}초{first_label}")
+        st.session_state.setdefault("available_only", True)
+        st.session_state.setdefault("visible_count", RESULT_PAGE_SIZE)
+        available_only = st.checkbox("대출 가능한 도서만 보기", key="available_only")
+        summary = st.empty()
+        results = st.empty()
+        limit = st.session_state["visible_count"]
+        shown_count = render_books(summary, results, books, total, available_only, searching=searching, limit=limit)
+        if shown_count > limit:
+            if st.button(f"{min(RESULT_PAGE_SIZE, shown_count - limit)}건 더 보기"):
+                st.session_state["visible_count"] += RESULT_PAGE_SIZE
+                st.rerun()
+        if checked_at:
+            st.caption(f"확인 시각 {checked_at.astimezone(KST):%Y-%m-%d %H:%M:%S} (한국시간) · 대출 상태는 바뀔 수 있습니다.")
+        st.caption("거리 기준: 수서역 직선거리(근사치) · 좌표 자료: [서울도서관](https://lib.seoul.go.kr/slibsrch/main), [전국도서관표준데이터](https://www.data.go.kr/data/15013109/standard.do), [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)")
+        st.link_button("서울시 도서관 자료 통합검색에서 확인", SOURCE_URL)
+
+    search_results()

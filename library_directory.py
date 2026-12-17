@@ -9,6 +9,7 @@ import re
 DATA = json.loads(Path(__file__).with_name("seoul_library_directory.json").read_text(encoding="utf-8"))
 STATION = DATA["station"]
 ALIASES = {
+    ("하남시", "하남미사도서관"): "하남시미사도서관",
     ("강남구", "논현문화마루(별관)"): "논현문화마루도서관(별관)",
     ("강남구", "대치1작은도서관"): "대치1동작은도서관",
     ("서초구", "청소년"): "서초청소년도서관",
