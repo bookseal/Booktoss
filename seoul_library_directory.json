@@ -1,6 +1,6 @@
 {
   "sources": ["https://www.data.go.kr/data/15013109/standard.do", "https://lib.seoul.go.kr/slibsrch/main", "https://www.openstreetmap.org/copyright"],
-  "station": {"lat": 37.4873396, "lon": 127.1016903},
+  "station": {"lat": 37.4875, "lon": 127.101924},
   "libraries": [
     {"name": "꿈나래어린이영어도서관", "region": "마포구", "lat": 37.555235, "lon": 126.905684, "address": "서울특별시 마포구 월드컵로13길 80, 2층", "phone": "02-323-1840", "source": "standard"},
     {"name": "마포어린이영어도서관", "region": "마포구", "lat": 37.539535, "lon": 126.951922, "address": "서울특별시 마포구 도화4길 53, 2층", "phone": "02-716-3987", "source": "standard"},
