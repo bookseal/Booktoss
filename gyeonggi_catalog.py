@@ -9,9 +9,9 @@ from bs4 import BeautifulSoup
 from seoul_catalog import CatalogError, CatalogUpdate, PAGE_SIZE, safe_url
 
 TARGETS = (
-    {"id": "seongnam", "name": "성남시립도서관", "region": "성남시", "url": "https://www.snlib.go.kr/intro/plusSearchResultList.do"},
-    {"id": "hanam", "name": "하남시립도서관", "region": "하남시", "url": "https://www.hanamlib.go.kr/kolaseek/search/plusSearchResultList.do"},
-    {"id": "gwacheon", "name": "과천시도서관", "region": "과천시", "url": "https://www.gclib.go.kr/lib/program/searchResultList.do"},
+    {"id": "seongnam", "provider": "city", "name": "성남시립도서관", "region": "성남시", "url": "https://www.snlib.go.kr/intro/plusSearchResultList.do"},
+    {"id": "hanam", "provider": "city", "name": "하남시립도서관", "region": "하남시", "url": "https://www.hanamlib.go.kr/kolaseek/search/plusSearchResultList.do"},
+    {"id": "gwacheon", "provider": "city", "name": "과천시도서관", "region": "과천시", "url": "https://www.gclib.go.kr/lib/program/searchResultList.do"},
 )
 
 
