@@ -12,13 +12,31 @@ import logging
 import seoul_catalog
 import gyeonggi_catalog
 import gyeonggi_education
-from library_directory import find_library
+from library_directory import find_library, distance_km, nearby_regions, NEARBY_RADIUS_KM
 
 SEOUL_TARGETS = tuple(seoul_catalog.TARGETS)
 GYEONGGI_TARGETS = gyeonggi_catalog.TARGETS + gyeonggi_education.TARGETS
 GYEONGGI_REGIONS = tuple(dict.fromkeys(target["region"] for target in GYEONGGI_TARGETS))
 TARGETS = SEOUL_TARGETS + GYEONGGI_TARGETS
 REGIONS = tuple(dict.fromkeys(target["region"] for target in TARGETS))
+
+
+
+def targets_for_origin(origin):
+    """Select regional catalogs and individual branches within the 5 km scope."""
+    regions = nearby_regions(origin, REGIONS)
+    selected = []
+    for target in TARGETS:
+        if target.get("kind") == "district" or target.get("provider") == "city":
+            if target["region"] in regions:
+                selected.append(target)
+        else:
+            branch = find_library(target["region"], target["name"])
+            distance = distance_km(branch, origin)
+            if distance is not None and distance <= NEARBY_RADIUS_KM:
+                selected.append(target)
+    order = {region: index for index, region in enumerate(regions)}
+    return tuple(sorted(selected, key=lambda target: order.get(target["region"], len(order))))
 
 
 @dataclass

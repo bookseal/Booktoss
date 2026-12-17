@@ -8,7 +8,6 @@ import re
 
 DATA = json.loads(Path(__file__).with_name("seoul_library_directory.json").read_text(encoding="utf-8"))
 STATION = DATA["station"]
-DEFAULT_REGIONS = ("강남구", "서초구", "송파구", "광진구")
 NEARBY_RADIUS_KM = 5
 ALIASES = {
     ("성남시", "경기성남교육도서관"): "경기도교육청성남도서관",
