@@ -179,18 +179,15 @@ if not st.session_state.get("search_started"):
 else:
     flow.empty()
 
-if submitted:
-    query = title.strip()
-    if not query:
-        st.warning("제목, 저자 또는 ISBN을 입력해 주세요.")
-    else:
-        with st.spinner("강남구·송파구·서초구 통합도서관을 검색하고 가까운 순서로 정렬하고 있어요…"):
-            run_combined_search(query)
+search_hint = st.empty()
+if not st.session_state.get("search_started"):
+    search_hint.caption("제목·저자·ISBN으로 검색합니다. 각 통합도서관에서 최대 100건씩 가져와 수서역 기준 직선거리순으로 정렬합니다.")
+else:
+    search_hint.empty()
 
-if "combined_catalog_result" not in st.session_state:
-    st.caption("제목·저자·ISBN으로 검색합니다. 각 통합도서관에서 최대 100건씩 가져와 수서역 기준 직선거리순으로 정렬합니다.")
-
-st.html(f'''
+services = st.empty()
+if not st.session_state.get("search_started"):
+    services.html(f'''
 <section class="bt-services" aria-labelledby="bt-services-title">
   <h2 id="bt-services-title">서비스 기술과 운영</h2>
   <p class="bt-services-intro">검색 화면을 구성하고 도서 정보를 가져오는 구성요소와 배포 환경</p>
@@ -214,6 +211,17 @@ st.html(f'''
   <p class="bt-service-legacy">이전 데모 주소: <a href="https://booktoss.bit-habit.com" target="_blank" rel="noopener">booktoss.bit-habit.com</a> · 현재 중단 안내</p>
 </section>
 ''')
+else:
+    services.empty()
+
+if submitted:
+    query = title.strip()
+    if not query:
+        st.warning("제목, 저자 또는 ISBN을 입력해 주세요.")
+    else:
+        st.session_state["available_only"] = True
+        with st.spinner("강남구·송파구·서초구 통합도서관을 검색하고 가까운 순서로 정렬하고 있어요…"):
+            run_combined_search(query)
 
 if "combined_catalog_result" in st.session_state:
     query, books, total, checked_at, errors = st.session_state["combined_catalog_result"]
@@ -225,7 +233,8 @@ if "combined_catalog_result" in st.session_state:
         st.info("검색 결과가 없습니다.")
     else:
         available = [book for book in books if loan_class(book["status"]) == "available"]
-        show_available_only = st.checkbox("대출 가능한 도서만 보기")
+        st.session_state.setdefault("available_only", True)
+        show_available_only = st.checkbox("대출 가능한 도서만 보기", key="available_only")
         shown = available if show_available_only else books
         st.caption(f"검색원별 첫 100건 · 전체 검색 결과 {total:,}건 중 현재 {len(books):,}건을 가져왔습니다. 수서역에서 가까운 순으로 표시합니다. 표시 중 {len(shown):,}건")
         if shown:
@@ -233,9 +242,10 @@ if "combined_catalog_result" in st.session_state:
                 book_card(book, book["region"]) for book in shown
             ) + "</section>")
         else:
-            st.info("이 페이지에서 대출 가능한 책을 찾지 못했습니다.")
+            st.info("대출 가능한 도서를 찾지 못했습니다. 체크를 해제하면 다른 대출 상태의 도서도 볼 수 있습니다.")
 
     st.caption(f"확인 시각 {checked_at:%Y-%m-%d %H:%M:%S} (한국시간) · 대출 상태는 바뀔 수 있습니다.")
+    st.caption("거리 기준: 수서역 직선거리(근사치) · 좌표 자료: [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)")
     source_columns = st.columns(len(REGIONS))
     for column, region in zip(source_columns, REGIONS):
         column.link_button(f"{region} 원본 검색", source_url(region, query), use_container_width=True)
