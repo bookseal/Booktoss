@@ -3,6 +3,7 @@
 from datetime import datetime, timedelta, timezone
 from base64 import b64encode
 from html import escape
+from math import cos, radians
 from pathlib import Path
 from time import monotonic
 from urllib.parse import quote
@@ -35,7 +36,17 @@ def loan_class(status):
     return "unknown"
 
 
-def book_card(book, region, origin_label):
+def direction_from_origin(location, origin):
+    if not location or not origin:
+        return None
+    north = location["lat"] - origin["lat"]
+    east = (location["lon"] - origin["lon"]) * cos(radians((location["lat"] + origin["lat"]) / 2))
+    if abs(north) >= abs(east):
+        return ("↑", "북쪽") if north >= 0 else ("↓", "남쪽")
+    return ("→", "동쪽") if east >= 0 else ("←", "서쪽")
+
+
+def book_card(book, region):
     title = escape(book["title"])
     author = escape(book["author"] or "")
     library_name = book["library"] or "소장관 미제공"
@@ -43,10 +54,17 @@ def book_card(book, region, origin_label):
     canonical_name = branch["name"] if branch else library_name
     library = escape(canonical_name)
     distance = book.get("distance_km")
-    distance_line = (
-        f'<span class="bt-distance">{origin_label}에서 직선 약 {distance:.1f}km</span>'
-        if distance is not None else '<span class="bt-distance">거리 정보 없음</span>'
-    )
+    direction = book.get("direction")
+    if distance is not None and direction:
+        arrow, compass = direction
+        distance_line = (
+            f'<span class="bt-distance" aria-label="{compass}, 약 {distance:.1f}km">'
+            f'<span aria-hidden="true">{arrow}</span> {compass} · 약 {distance:.1f}km</span>'
+        )
+    elif distance is not None:
+        distance_line = f'<span class="bt-distance">약 {distance:.1f}km</span>'
+    else:
+        distance_line = '<span class="bt-distance">거리 정보 없음</span>'
     room = escape(book["room"] or "")
     call_number = escape(book["call_number"] or "")
     status = book["status"]
@@ -55,7 +73,7 @@ def book_card(book, region, origin_label):
     if book["cover_url"]:
         cover = f'<img class="bt-cover-image" src="{escape(book["cover_url"])}" alt="" loading="lazy" decoding="async">'
     author_line = f'<p class="bt-author">{author}</p>' if author else ""
-    call_number_line = f'<span>청구기호 {call_number}</span>' if call_number else ""
+    call_number_line = f'<p class="bt-library-detail">청구기호 {call_number}</p>' if call_number else ""
     links = []
     if book["detail_url"]:
         links.append(f'<a href="{escape(book["detail_url"])}" target="_blank" rel="noopener">도서 상세</a>')
@@ -64,15 +82,15 @@ def book_card(book, region, origin_label):
         location_text = f"{province} {region} {canonical_name}" if region != "대전광역시" else f"{region} {canonical_name}"
         location = quote(location_text, safe="")
         links.append(f'<a href="https://map.naver.com/p/search/{location}" target="_blank" rel="noopener">네이버 지도에서 위치 보기</a>')
-    room_line = f"<span>{room}</span>" if room else ""
-    source_line = f'<span>{escape(region)}</span>'
+    room_line = f'<p class="bt-library-detail">{room}</p>' if room else ""
+    source_line = f'<p class="bt-library-detail">{escape(region)}</p>'
     branch_line = ""
     if branch:
         address = escape(branch.get("address", ""))
         phone = escape(branch.get("phone", ""))
         contact = " · ".join(value for value in (address, phone) if value)
         if contact:
-            branch_line = f'<p class="bt-branch-info">{contact}</p>'
+            branch_line = f'<p class="bt-library-detail">{contact}</p>'
     actions = f'<div class="bt-actions">{"".join(links)}</div>' if links else ""
     return f"""
     <article class="bt-card">
@@ -80,11 +98,14 @@ def book_card(book, region, origin_label):
         <div class="bt-card-body">
             <h3>{title}</h3>
             {author_line}
-            <div class="bt-location"><strong>{library}</strong>{distance_line}{room_line}{call_number_line}{source_line}</div>
-            {branch_line}
-            {actions}
         </div>
-        <span class="bt-status bt-{availability}">{escape(status)}</span>
+        <aside class="bt-library-panel" aria-label="도서관 정보">
+            <span class="bt-library-label">소장 도서관</span>
+            <h4>{library}</h4>
+            {distance_line}{room_line}{call_number_line}{source_line}{branch_line}
+            <span class="bt-status bt-{availability}">{escape(status)}</span>
+            {actions}
+        </aside>
     </article>"""
 
 
@@ -152,7 +173,7 @@ def render_books(summary, results, books, total, received, available_only, origi
     summary.caption(f"{scope} · 검색원별 최대 100건 · 검색 결과 {total:,}건 중 {received:,}건 수신 · 5km 이내 {len(books):,}건 · {len(shown):,}건 중 {min(limit, len(shown)):,}건 표시 · {origin_label}에서 가까운 순")
     if shown:
         results.html('<section class="bt-results" aria-label="도서 목록">' + "".join(
-            book_card(book, book["region"], origin_label) for book in shown[:limit]
+            book_card(book, book["region"]) for book in shown[:limit]
         ) + "</section>")
     elif searching:
         results.info("다른 도서관의 응답을 기다리고 있습니다.")
@@ -181,7 +202,8 @@ def collect_results(updates, targets, origin):
                 distance = distance_km(book.get("branch"), origin)
                 if distance is None or distance > NEARBY_RADIUS_KM:
                     continue
-                books.append({**book, "distance_km": distance})
+                books.append({**book, "distance_km": distance,
+                              "direction": direction_from_origin(book.get("branch"), origin)})
                 state["count"] += 1
                 state["available"] += loan_class(book["status"]) == "available"
                 state["unknown"] += loan_class(book["status"]) == "unknown"

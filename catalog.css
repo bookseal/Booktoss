@@ -34,10 +34,10 @@
 .bt-results { display: grid; gap: .7rem; }
 .bt-card {
     display: grid;
-    grid-template-columns: 68px minmax(0, 1fr) auto;
+    grid-template-columns: 68px minmax(0, 1fr) minmax(235px, .72fr);
     align-items: start;
-    gap: 1rem;
-    padding: 1rem;
+    gap: 1rem 1.1rem;
+    padding: 1rem 1.1rem;
     border: 1px solid #dedfd6;
     background: #fffefa;
     border-radius: 16px;
@@ -63,24 +63,26 @@
     height: 100%;
     object-fit: contain;
 }
-.bt-card h3 { font-size: 1.07rem; line-height: 1.4; color: inherit; margin: 0; padding: 0; }
+.bt-card h3 { font-size: 1.1rem; line-height: 1.4; color: inherit; margin: 0; padding: 0; }
 .bt-card-body { overflow-wrap: anywhere; }
 .bt-card .bt-author { color: #485950; margin: .2rem 0 0; font-size: .875rem; }
-.bt-location { display: flex; gap: .25rem .65rem; flex-wrap: wrap; margin-top: .55rem; font-size: .82rem; color: #46584f; }
-.bt-distance { color: #245d40; font-weight: 700; }
+.bt-library-panel { min-width: 0; padding-left: 1rem; border-left: 1px solid #e3e6dd; overflow-wrap: anywhere; }
+.bt-library-label { color: #627165; font-size: .72rem; font-weight: 700; letter-spacing: .04em; }
+.bt-library-panel h4 { margin: .12rem 0 .45rem; font-size: 1.22rem; line-height: 1.3; color: #183f2b; }
+.bt-distance { display: block; margin-bottom: .45rem; color: #245d40; font-size: .95rem; font-weight: 750; }
+.bt-distance span { display: inline-grid; place-items: center; width: 1.45rem; height: 1.45rem; border-radius: 50%; background: #e2f0e6; font-size: 1rem; }
+.bt-library-detail { margin: .2rem 0; color: #46584f; font-size: .8rem; line-height: 1.4; }
 .bt-status { padding: .24rem .6rem; border-radius: 999px; font-size: .78rem; font-weight: 650; width: fit-content; }
 .bt-available { background: #e2f0e6; color: #215636; }
 .bt-unavailable { background: #faece1; color: #79431f; }
 .bt-unknown { background: #eeeee8; color: #475047; }
 @media (max-width: 550px) {
-    .bt-card { grid-template-columns: 54px minmax(0, 1fr); gap: .5rem .75rem; padding: .8rem; }
-    .bt-status { grid-column: 2; }
+    .bt-card { grid-template-columns: 54px minmax(0, 1fr); gap: .65rem .75rem; padding: .8rem; }
+    .bt-library-panel { grid-column: 2; padding: .65rem 0 0; border-left: 0; border-top: 1px solid #e3e6dd; }
 }
 
 .bt-actions { display: flex; flex-wrap: wrap; gap: .35rem .85rem; margin-top: .55rem; }
 .bt-actions a { color: #285f46; font-size: .82rem; font-weight: 650; text-underline-offset: .18em; }
-
-.bt-card .bt-branch-info { color: #485950; margin: .3rem 0 0; font-size: .82rem; }
 
 .bt-flow { margin-top: .5rem; color: #263c32; }
 .bt-flow h2 { font-size: 1.2rem; padding: 0; margin: 0 0 .8rem; color: inherit; }
