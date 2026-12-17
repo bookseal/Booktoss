@@ -12,7 +12,9 @@ import streamlit as st
 from seoul_catalog import SOURCE_URL
 from search_jobs import TARGETS, GYEONGGI_REGIONS, SearchJobs, targets_for_origin
 from library_directory import NEARBY_RADIUS_KM, distance_km
-from station_directory import STATIONS, DEFAULT_STATION_LABEL
+from station_directory import (
+    STATIONS, DEFAULT_STATION_LABEL, STATION_REGIONS, STATIONS_BY_REGION, DEFAULT_STATION_REGION,
+)
 from location_control import location_button, read_position
 
 KST = timezone(timedelta(hours=9))
@@ -199,14 +201,20 @@ if "active_jobs" in st.session_state:
 
 
 def choose_station():
-    if st.session_state["station_choice"] is None:
-        st.session_state["station_choice"] = DEFAULT_STATION_LABEL
     st.session_state.pop("current_location", None)
     st.session_state.pop("location_error", None)
     st.session_state["origin_changed"] = True
 
 
+def choose_region():
+    if st.session_state["station_region"] is None:
+        st.session_state["station_region"] = DEFAULT_STATION_REGION
+    st.session_state["station_choice"] = None
+    choose_station()
+
+
 def reset_origin():
+    st.session_state["station_region"] = DEFAULT_STATION_REGION
     st.session_state["station_choice"] = DEFAULT_STATION_LABEL
     choose_station()
 
@@ -214,7 +222,9 @@ def reset_origin():
 location_changed = st.session_state.pop("origin_changed", False)
 if "station_choice" not in st.session_state or (st.session_state["station_choice"] not in STATIONS and st.session_state["station_choice"] is not None):
     st.session_state["station_choice"] = None if st.session_state.get("current_location") else DEFAULT_STATION_LABEL
-station_column, location_column, reset_column = st.columns([3, 1.3, 1.2], vertical_alignment="bottom")
+if st.session_state.get("station_region") not in STATIONS_BY_REGION:
+    st.session_state["station_region"] = STATION_REGIONS.get(st.session_state["station_choice"], DEFAULT_STATION_REGION)
+region_column, station_column, location_column, reset_column = st.columns([1.2, 3, 1.3, 1.2], vertical_alignment="bottom")
 with location_column:
     location_event = location_button(key="location_button", on_location_change=lambda: None).location
 if location_event:
@@ -230,29 +240,39 @@ with reset_column:
     st.button("수서역 기준으로", on_click=reset_origin,
               disabled=st.session_state["station_choice"] == DEFAULT_STATION_LABEL,
               use_container_width=True)
+with region_column:
+    st.selectbox("지역", options=list(STATIONS_BY_REGION), index=None,
+                 key="station_region", placeholder="지역 선택", on_change=choose_region)
+station_options = STATIONS_BY_REGION[st.session_state["station_region"]]
+if st.session_state["station_choice"] not in station_options:
+    st.session_state["station_choice"] = None
 with station_column:
-    st.selectbox("기준 지하철역", options=list(STATIONS), index=None,
+    st.selectbox("기준 지하철역", options=station_options, index=None,
                  key="station_choice", placeholder="지하철역 이름으로 검색", on_change=choose_station)
 
 current_location = st.session_state.get("current_location")
-station = STATIONS[st.session_state["station_choice"] or DEFAULT_STATION_LABEL]
+station = STATIONS.get(st.session_state["station_choice"])
 origin = current_location or station
-origin_label = "현재 위치" if current_location else station["name"]
-nearby_targets = targets_for_origin(origin)
+nearby_targets = targets_for_origin(origin) if origin else ()
 regions = tuple(dict.fromkeys(target["region"] for target in nearby_targets))
 if st.session_state.get("location_error"):
     st.warning(st.session_state["location_error"])
-region_text = " · ".join(regions) or "5km 이내 연결된 지역 없음"
-st.caption(f"기준 위치: {origin_label} · 직선 5km 이내 검색: {region_text}")
-if not nearby_targets:
-    st.info("이 기준 위치에서 5km 이내에 연결된 도서관이 없습니다. 다른 지하철역이나 현재 위치를 선택해 주세요.")
+if origin:
+    origin_label = "현재 위치" if current_location else station["name"]
+    region_text = " · ".join(regions) or "5km 이내 연결된 지역 없음"
+    st.caption(f"기준 위치: {origin_label} · 직선 5km 이내 검색: {region_text}")
+    if not nearby_targets:
+        st.info("이 기준 위치에서 5km 이내에 연결된 도서관이 없습니다. 다른 지하철역이나 현재 위치를 선택해 주세요.")
+else:
+    st.caption(f"지역: {st.session_state['station_region']} · 기준 지하철역을 선택해 주세요.")
+    st.session_state.pop("active_job", None)
 
 with st.form("catalog-search", border=False):
     input_column, button_column = st.columns([7, 1.4], vertical_alignment="bottom")
     with input_column:
         title = st.text_input("책 검색", placeholder="제목, 저자 또는 ISBN", max_chars=160, label_visibility="collapsed")
     with button_column:
-        submitted = st.form_submit_button("검색", type="primary", use_container_width=True)
+        submitted = st.form_submit_button("검색", type="primary", use_container_width=True, disabled=origin is None)
 
 flow = st.empty()
 if submitted and title.strip():
@@ -303,7 +323,7 @@ if submitted and not new_query:
 if not new_query and location_changed:
     new_query = st.session_state.get("active_query", "")
 
-if new_query:
+if new_query and origin:
     job = search_manager(id(SearchJobs)).get_or_start(new_query, nearby_targets) if nearby_targets else None
     if nearby_targets and job is None:
         st.warning("검색 대기열이 가득 찼습니다. 잠시 뒤 다시 검색해 주세요.")
@@ -317,7 +337,7 @@ if new_query:
         st.session_state["visible_count"] = RESULT_PAGE_SIZE
 
 query = st.session_state.get("active_query")
-if query:
+if query and origin:
     job = st.session_state.get("active_job")
     targets = job.targets if job else ()
     was_running = job is not None and job.snapshot()[3] is None
