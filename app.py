@@ -10,7 +10,7 @@ from urllib.parse import quote
 import streamlit as st
 
 from seoul_catalog import SOURCE_URL
-from search_jobs import TARGETS, REGIONS, SearchJobs
+from search_jobs import TARGETS, REGIONS, GYEONGGI_REGIONS, SearchJobs
 from library_directory import DEFAULT_REGIONS, STATION, distance_km, nearby_regions
 from location_control import location_button, read_position
 
@@ -56,7 +56,8 @@ def book_card(book, region, origin_label):
     if book["detail_url"]:
         links.append(f'<a href="{escape(book["detail_url"])}" target="_blank" rel="noopener">도서 상세</a>')
     if book["library"] and "," not in book["library"]:
-        location = quote(f"서울 {region} {canonical_name}", safe="")
+        province = "경기" if region in GYEONGGI_REGIONS else "서울"
+        location = quote(f"{province} {region} {canonical_name}", safe="")
         links.append(f'<a href="https://map.naver.com/p/search/{location}" target="_blank" rel="noopener">네이버 지도에서 위치 보기</a>')
     room_line = f"<span>{room}</span>" if room else ""
     source_line = f'<span>{escape(region)}</span>'
@@ -134,7 +135,7 @@ def render_region_status(panel, statuses, active_targets, targets):
     completed = sum(state["completed"] for state in statuses.values())
     panel.html(f"""
         <section class="bt-search-progress" aria-label="지역별 검색 상태" role="status">
-            <div class="bt-progress-heading"><strong>서울 도서관 검색 상태</strong><span>{completed} / {len(targets)}개 검색원 처리</span></div>
+            <div class="bt-progress-heading"><strong>서울·경기 도서관 검색 상태</strong><span>{completed} / {len(targets)}개 검색원 처리</span></div>
             <ul class="bt-search-sources" tabindex="0" aria-label="{len(statuses)}개 지역 검색 상태 목록">{"".join(cards)}</ul>
         </section>
     """)
@@ -185,7 +186,7 @@ def collect_results(updates, targets, origin):
 st.html("""
 <header class="bt-hero">
     <h1>BookToss</h1>
-    <p>가까운 서울 도서관에서 대출 가능한 책을 찾아보세요</p>
+    <p>가까운 서울·경기 도서관에서 대출 가능한 책을 찾아보세요</p>
 </header>
 """)
 location_changed = False
@@ -209,14 +210,16 @@ with reset_column:
 current_location = st.session_state.get("current_location")
 origin = current_location or STATION
 origin_label = "현재 위치" if current_location else "수서역"
-regions = nearby_regions(origin, REGIONS) if current_location else DEFAULT_REGIONS
+regions = nearby_regions(origin, REGIONS) if current_location else DEFAULT_REGIONS + nearby_regions(STATION, GYEONGGI_REGIONS)
 nearby_targets = tuple(target for region in regions for target in TARGETS if target["region"] == region)
 if st.session_state.get("location_error"):
     st.warning(st.session_state["location_error"])
-region_text = " · ".join(regions) or "5km 이내 확인된 서울 자치구 없음"
+region_text = " · ".join(regions) or "5km 이내 연결된 지역 없음"
 st.caption(f"기준 위치: {origin_label} · 기본 검색: {region_text}")
 if current_location:
-    st.caption("현재 위치에서 약 5km 이내 도서관이 있는 자치구 전체를 검색합니다.")
+    st.caption("현재 위치에서 약 5km 이내 도서관이 있는 연결 지역 전체를 검색합니다.")
+else:
+    st.caption("수서역 인근 서울 4개 구와 약 5km 이내 도서관이 있는 경기 지역 전체를 검색합니다.")
 
 with st.form("catalog-search", border=False):
     input_column, button_column = st.columns([7, 1.4], vertical_alignment="bottom")
@@ -235,7 +238,7 @@ else:
 
 search_hint = st.empty()
 if not st.session_state.get("search_started"):
-    search_hint.caption("제목·저자·ISBN으로 검색합니다. 인근 자치구를 먼저 검색하고 기준 위치에서 가까운 순으로 표시합니다.")
+    search_hint.caption("제목·저자·ISBN으로 검색합니다. 인근 자치구·시를 먼저 검색하고 기준 위치에서 가까운 순으로 표시합니다.")
 else:
     search_hint.empty()
 
@@ -249,8 +252,8 @@ if not st.session_state.get("search_started"):
   <ul class="bt-service-grid bt-service-grid-tech">
     <li class="bt-service-card"><img src="{service_icon("python.svg")}" alt="" aria-hidden="true"><h4>Python</h4><p class="bt-service-type">프로그래밍 언어</p><p>검색 요청과 결과 처리 로직 작성</p></li>
     <li class="bt-service-card"><img src="{service_icon("streamlit.svg")}" alt="" aria-hidden="true"><h4>Streamlit</h4><p class="bt-service-type">웹 앱 프레임워크</p><p>Python 기반 검색 화면 구성</p></li>
-    <li class="bt-service-card"><img src="{service_icon("http.svg")}" alt="" aria-hidden="true"><h4>Requests</h4><p class="bt-service-type">HTTP 클라이언트 라이브러리</p><p>서울시 통합검색 HTTP 요청</p></li>
-    <li class="bt-service-card"><img src="{service_icon("html.svg")}" alt="" aria-hidden="true"><h4>ElementTree</h4><p class="bt-service-type">Python XML 파서</p><p>서울시 검색 결과 파싱</p></li>
+    <li class="bt-service-card"><img src="{service_icon("http.svg")}" alt="" aria-hidden="true"><h4>Requests</h4><p class="bt-service-type">HTTP 클라이언트 라이브러리</p><p>서울시·경기 도서관 HTTP 요청</p></li>
+    <li class="bt-service-card"><img src="{service_icon("html.svg")}" alt="" aria-hidden="true"><h4>ElementTree · Beautiful Soup</h4><p class="bt-service-type">XML·HTML 파서</p><p>서울·경기 검색 결과 처리</p></li>
   </ul>
   <h3>배포와 운영</h3>
   <ul class="bt-service-grid bt-service-grid-ops">
@@ -260,7 +263,7 @@ if not st.session_state.get("search_started"):
     <li class="bt-service-card"><img src="{service_icon("nginx.svg")}" alt="" aria-hidden="true"><h4>NGINX</h4><p class="bt-service-type">역방향 프록시</p><p>이전 데모 HTTPS 요청 전달</p></li>
     <li class="bt-service-card"><img src="{service_icon("ssl.svg")}" alt="" aria-hidden="true"><h4>SSL 자동화</h4><p class="bt-service-type">TLS 인증서 자동화</p><p>이전 데모 인증서 발급과 갱신</p></li>
   </ul>
-  <p class="bt-service-note">검색 흐름: 서울시 통합검색 · 인근 자치구 먼저 조회 · 서울 전체로 검색 확대 · 검색원별 최대 100건 · 기준 위치 직선거리순 정렬 · 검색 결과 60초 캐시</p>
+  <p class="bt-service-note">검색 흐름: 서울시 통합검색 · 경기 시립·교육청 도서관 · 인근 지역 먼저 조회 · 연결 검색원 전체로 확대 · 검색원별 최대 100건 · 기준 위치 직선거리순 정렬 · 검색 결과 60초 캐시</p>
   <p class="bt-service-legacy">주소 위치를 기준으로 계산한 대략적인 직선거리입니다. 일부 지점은 주소·지도 자료상 위치가 근사치일 수 있습니다. 좌표 자료: <a href="https://lib.seoul.go.kr/slibsrch/main" target="_blank" rel="noopener">서울도서관</a> · <a href="https://www.data.go.kr/data/15013109/standard.do" target="_blank" rel="noopener">전국도서관표준데이터</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>.</p>
   <p class="bt-service-legacy">이전 데모 주소: <a href="https://booktoss.bit-habit.com" target="_blank" rel="noopener">booktoss.bit-habit.com</a> · 현재 중단 안내</p>
 </section>
@@ -309,7 +312,7 @@ if query:
             progress = st.empty()
             render_region_status(progress, statuses, active_targets, targets)
             _, started, first_result, finished, _, _ = snapshots[-1]
-            stage_label = " · 서울 전체 확장" if not remaining_targets else ""
+            stage_label = " · 전체 연결 지역 확장" if not remaining_targets else ""
             if started is not None:
                 elapsed = (finished or monotonic()) - started
                 first_label = f" · 첫 수신 {first_result - started:.1f}초" if first_result is not None else ""
@@ -327,9 +330,9 @@ if query:
                 st.session_state["visible_count"] += RESULT_PAGE_SIZE
                 st.rerun()
         else:
-            st.info("현재 위치 주변에 확인된 서울 도서관이 없습니다. 서울 전체에서 검색해 보세요.")
+            st.info("현재 위치 주변에 연결된 도서관이 없습니다. 연결 지역 전체에서 검색해 보세요.")
         if remaining_targets:
-            if st.button("더 넓은 범위로 검색 (서울 전체)", use_container_width=True):
+            if st.button("더 넓은 범위로 검색 (서울 전체 · 연결된 경기 지역)", use_container_width=True):
                 extra_job = search_manager().get_or_start(query, remaining_targets)
                 if extra_job is None:
                     st.warning("검색 대기열이 가득 찼습니다. 잠시 뒤 다시 시도해 주세요.")

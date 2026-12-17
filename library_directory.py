@@ -11,6 +11,7 @@ STATION = DATA["station"]
 DEFAULT_REGIONS = ("강남구", "서초구", "송파구", "광진구")
 NEARBY_RADIUS_KM = 5
 ALIASES = {
+    ("성남시", "경기성남교육도서관"): "경기도교육청성남도서관",
     ("하남시", "하남미사도서관"): "하남시미사도서관",
     ("강남구", "논현문화마루(별관)"): "논현문화마루도서관(별관)",
     ("강남구", "대치1작은도서관"): "대치1동작은도서관",
@@ -98,7 +99,7 @@ def distance_km(location, origin=STATION):
 
 
 def nearby_regions(origin, regions):
-    """Find Seoul districts with a known library within the nearby radius."""
+    """Find supported regions with a known library within the nearby radius."""
     nearest = {}
     for library in DATA["libraries"]:
         region = library["region"]

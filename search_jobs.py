@@ -1,16 +1,23 @@
 """Bounded background search jobs shared by Streamlit sessions."""
 
 from collections import OrderedDict
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from threading import Lock
 from time import monotonic, sleep
 from datetime import datetime, timezone
 
+import logging
+
 import seoul_catalog
+import gyeonggi_catalog
+import gyeonggi_education
 from library_directory import find_library
 
-TARGETS = tuple(seoul_catalog.TARGETS)
+SEOUL_TARGETS = tuple(seoul_catalog.TARGETS)
+GYEONGGI_TARGETS = gyeonggi_catalog.TARGETS + gyeonggi_education.TARGETS
+GYEONGGI_REGIONS = tuple(dict.fromkeys(target["region"] for target in GYEONGGI_TARGETS))
+TARGETS = SEOUL_TARGETS + GYEONGGI_TARGETS
 REGIONS = tuple(dict.fromkeys(target["region"] for target in TARGETS))
 
 
@@ -47,12 +54,38 @@ class SearchJob:
 def run_job(job):
     with job.lock:
         job.started = monotonic()
-    seen = set()
-    try:
-        for update in seoul_catalog.search_all(job.query, job.targets, on_batch=job.start_targets):
+    seoul_targets = [target for target in job.targets if target.get("provider", "seoul") == "seoul"]
+    city_targets = [target for target in job.targets if target.get("provider") == "city"]
+    education_targets = [target for target in job.targets if target.get("provider") == "education"]
+
+    def search_seoul():
+        for update in seoul_catalog.search_all(job.query, seoul_targets, on_batch=job.start_targets):
             job.add(update)
-            seen.add(update.target["id"])
+
+    def search_city(target):
+        job.start_targets([target])
+        job.add(gyeonggi_catalog.search_city(job.query, target))
+
+    def search_education():
+        # Education catalogs share one host, so query them sequentially.
+        for target in education_targets:
+            job.start_targets([target])
+            job.add(gyeonggi_education.search_education(job.query, target))
+
+    try:
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            futures = [pool.submit(search_city, target) for target in city_targets]
+            if seoul_targets:
+                futures.append(pool.submit(search_seoul))
+            if education_targets:
+                futures.append(pool.submit(search_education))
+            for future in as_completed(futures):
+                try:
+                    future.result()
+                except Exception:
+                    logging.exception("Catalog search worker failed")
     finally:
+        seen = {update.target["id"] for update in job.snapshot()[0]}
         for target in job.targets:
             if target["id"] not in seen:
                 job.add(seoul_catalog.CatalogUpdate(target, [], 0, "응답을 확인하지 못했습니다."))
