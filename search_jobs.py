@@ -12,12 +12,13 @@ import logging
 import seoul_catalog
 import gyeonggi_catalog
 import gyeonggi_education
+import daejeon_catalog
 from library_directory import find_library, distance_km, nearby_regions, NEARBY_RADIUS_KM
 
 SEOUL_TARGETS = tuple(seoul_catalog.TARGETS)
 GYEONGGI_TARGETS = gyeonggi_catalog.TARGETS + gyeonggi_education.TARGETS
 GYEONGGI_REGIONS = tuple(dict.fromkeys(target["region"] for target in GYEONGGI_TARGETS))
-TARGETS = SEOUL_TARGETS + GYEONGGI_TARGETS
+TARGETS = SEOUL_TARGETS + GYEONGGI_TARGETS + (daejeon_catalog.TARGET,)
 REGIONS = tuple(dict.fromkeys(target["region"] for target in TARGETS))
 
 
@@ -82,7 +83,8 @@ def run_job(job):
 
     def search_city(target):
         job.start_targets([target])
-        job.add(gyeonggi_catalog.search_city(job.query, target))
+        catalog = daejeon_catalog if target["id"] == "daejeon" else gyeonggi_catalog
+        job.add(catalog.search_city(job.query, target))
 
     def search_education():
         # Education catalogs share one host, so query them sequentially.

@@ -61,7 +61,8 @@ def book_card(book, region, origin_label):
         links.append(f'<a href="{escape(book["detail_url"])}" target="_blank" rel="noopener">도서 상세</a>')
     if book["library"] and "," not in book["library"]:
         province = "경기" if region in GYEONGGI_REGIONS else "서울"
-        location = quote(f"{province} {region} {canonical_name}", safe="")
+        location_text = f"{province} {region} {canonical_name}" if region != "대전광역시" else f"{region} {canonical_name}"
+        location = quote(location_text, safe="")
         links.append(f'<a href="https://map.naver.com/p/search/{location}" target="_blank" rel="noopener">네이버 지도에서 위치 보기</a>')
     room_line = f"<span>{room}</span>" if room else ""
     source_line = f'<span>{escape(region)}</span>'
@@ -139,7 +140,7 @@ def render_region_status(panel, statuses, active_targets, targets):
     completed = sum(state["completed"] for state in statuses.values())
     panel.html(f"""
         <section class="bt-search-progress" aria-label="지역별 검색 상태" role="status">
-            <div class="bt-progress-heading"><strong>서울·경기 도서관 검색 상태</strong><span>{completed} / {len(targets)}개 검색원 처리</span></div>
+            <div class="bt-progress-heading"><strong>지역별 도서관 검색 상태</strong><span>{completed} / {len(targets)}개 검색원 처리</span></div>
             <ul class="bt-search-sources" tabindex="0" aria-label="{len(statuses)}개 지역 검색 상태 목록">{"".join(cards)}</ul>
         </section>
     """)
@@ -191,7 +192,7 @@ def collect_results(updates, targets, origin):
 st.html("""
 <header class="bt-hero">
     <h1>BookToss</h1>
-    <p>가까운 서울·경기 도서관에서 대출 가능한 책을 찾아보세요</p>
+    <p>가까운 서울·경기·대전 도서관에서 대출 가능한 책을 찾아보세요</p>
 </header>
 """)
 # Results from the previous expandable search session cannot be used here.
@@ -298,8 +299,8 @@ if not st.session_state.get("search_started"):
   <ul class="bt-service-grid bt-service-grid-tech">
     <li class="bt-service-card"><img src="{service_icon("python.svg")}" alt="" aria-hidden="true"><h4>Python</h4><p class="bt-service-type">프로그래밍 언어</p><p>검색 요청과 결과 처리 로직 작성</p></li>
     <li class="bt-service-card"><img src="{service_icon("streamlit.svg")}" alt="" aria-hidden="true"><h4>Streamlit</h4><p class="bt-service-type">웹 앱 프레임워크</p><p>Python 기반 검색 화면 구성</p></li>
-    <li class="bt-service-card"><img src="{service_icon("http.svg")}" alt="" aria-hidden="true"><h4>Requests</h4><p class="bt-service-type">HTTP 클라이언트 라이브러리</p><p>서울시·경기 도서관 HTTP 요청</p></li>
-    <li class="bt-service-card"><img src="{service_icon("html.svg")}" alt="" aria-hidden="true"><h4>ElementTree · Beautiful Soup</h4><p class="bt-service-type">XML·HTML 파서</p><p>서울·경기 검색 결과 처리</p></li>
+    <li class="bt-service-card"><img src="{service_icon("http.svg")}" alt="" aria-hidden="true"><h4>Requests</h4><p class="bt-service-type">HTTP 클라이언트 라이브러리</p><p>서울·경기·대전 도서관 HTTP 요청</p></li>
+    <li class="bt-service-card"><img src="{service_icon("html.svg")}" alt="" aria-hidden="true"><h4>ElementTree · Beautiful Soup</h4><p class="bt-service-type">XML·HTML 파서</p><p>서울·경기·대전 검색 결과 처리</p></li>
   </ul>
   <h3>배포와 운영</h3>
   <ul class="bt-service-grid bt-service-grid-ops">
@@ -309,8 +310,8 @@ if not st.session_state.get("search_started"):
     <li class="bt-service-card"><img src="{service_icon("nginx.svg")}" alt="" aria-hidden="true"><h4>NGINX</h4><p class="bt-service-type">역방향 프록시</p><p>이전 데모 HTTPS 요청 전달</p></li>
     <li class="bt-service-card"><img src="{service_icon("ssl.svg")}" alt="" aria-hidden="true"><h4>SSL 자동화</h4><p class="bt-service-type">TLS 인증서 자동화</p><p>이전 데모 인증서 발급과 갱신</p></li>
   </ul>
-  <p class="bt-service-note">검색 흐름: 서울시 통합검색 · 경기 시립·교육청 도서관 · 기준 위치 직선 5km 이내 검색 · 검색원별 최대 100건 · 기준 위치 직선거리순 정렬 · 검색 결과 60초 캐시</p>
-  <p class="bt-service-legacy">주소 위치를 기준으로 계산한 대략적인 직선거리입니다. 일부 지점은 주소·지도 자료상 위치가 근사치일 수 있습니다. 좌표 자료: <a href="https://www.data.go.kr/data/15093755/fileData.do" target="_blank" rel="noopener">국가철도공단</a> · <a href="https://lib.seoul.go.kr/slibsrch/main" target="_blank" rel="noopener">서울도서관</a> · <a href="https://www.data.go.kr/data/15013109/standard.do" target="_blank" rel="noopener">전국도서관표준데이터</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>.</p>
+  <p class="bt-service-note">검색 흐름: 서울시 통합검색 · 경기 시립·교육청 도서관 · 대전 통합검색 · 기준 위치 직선 5km 이내 검색 · 검색원별 최대 100건 · 기준 위치 직선거리순 정렬 · 검색 결과 60초 캐시</p>
+  <p class="bt-service-legacy">주소 위치를 기준으로 계산한 대략적인 직선거리입니다. 일부 지점은 주소·지도 자료상 위치가 근사치일 수 있습니다. 좌표 자료: <a href="https://www.data.go.kr/data/15093755/fileData.do" target="_blank" rel="noopener">국가철도공단</a> · <a href="https://lib.seoul.go.kr/slibsrch/main" target="_blank" rel="noopener">서울도서관</a> · <a href="https://www.data.go.kr/data/15013109/standard.do" target="_blank" rel="noopener">전국도서관표준데이터</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · <a href="https://www.u-library.kr/libGuide/list/1" target="_blank" rel="noopener">대전공공도서관</a> · <a href="https://lib.nyj.kr/intro/40220/contents.do" target="_blank" rel="noopener">남양주시 스마트도서관</a>.</p>
   <p class="bt-service-legacy">이전 데모 주소: <a href="https://booktoss.bit-habit.com" target="_blank" rel="noopener">booktoss.bit-habit.com</a> · 현재 중단 안내</p>
 </section>
 ''')
@@ -371,7 +372,7 @@ if query and origin:
             st.rerun()
         if checked_at:
             st.caption(f"확인 시각 {checked_at.astimezone(KST):%Y-%m-%d %H:%M:%S} (한국시간) · 대출 상태는 바뀔 수 있습니다.")
-        st.caption(f"거리 기준: {origin_label} 직선 5km · 좌표 자료: [국가철도공단](https://www.data.go.kr/data/15093755/fileData.do), [서울도서관](https://lib.seoul.go.kr/slibsrch/main), [전국도서관표준데이터](https://www.data.go.kr/data/15013109/standard.do), [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)")
+        st.caption(f"거리 기준: {origin_label} 직선 5km · 좌표 자료: [국가철도공단](https://www.data.go.kr/data/15093755/fileData.do), [서울도서관](https://lib.seoul.go.kr/slibsrch/main), [전국도서관표준데이터](https://www.data.go.kr/data/15013109/standard.do), [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [대전공공도서관](https://www.u-library.kr/libGuide/list/1), [남양주시 스마트도서관](https://lib.nyj.kr/intro/40220/contents.do)")
         st.link_button("서울시 도서관 자료 통합검색에서 확인", SOURCE_URL)
 
     search_results()
