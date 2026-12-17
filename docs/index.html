@@ -349,6 +349,15 @@ resp = client.chat.completions.create(model="solar-pro2", messages=[...])</code>
       <code>v0.0.3</code> · Streamlit 입력 → Solar 응답 표시.</p>
   </section>
 
+  <!-- ===================== 기준 위치 선택 개선 ===================== -->
+  <section id="default-origin">
+    <h2>기준 위치 선택 — 수서역을 기본값으로</h2>
+    <p>처음 방문하면 수서역을 기준 위치로 사용합니다. 별도의 “수서역 기준으로” 버튼은 두지 않고,
+      다른 기준이 필요할 때만 현재 위치 권한을 허용하거나 지역과 지하철역을 선택합니다.</p>
+    <p>역 선택과 현재 위치 선택은 기존 검색 흐름을 그대로 사용합니다. 위치를 바꾸면 선택한 위치가
+      새 기준이 되고, 직선거리 5km 안의 연결 도서관을 검색합니다.</p>
+  </section>
+
 </main>
 
 <footer class="site">
