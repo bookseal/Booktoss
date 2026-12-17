@@ -133,12 +133,68 @@ def straight_line_distance_km(region, library_name):
     return 6371.0088 * 2 * asin(sqrt(value))
 
 
-def run_combined_search(query):
+def render_region_status(panel, query, statuses):
+    cards = []
+    for region in REGIONS:
+        status = statuses[region]
+        state = status["state"]
+        label, icon = {
+            "waiting": ("대기 중", "–"),
+            "running": ("검색 중", ""),
+            "success": ("검색 완료", "✓"),
+            "error": ("검색 실패", "!"),
+        }[state]
+        detail = ""
+        if state == "success":
+            detail = f'<p>{status["count"]:,}건 수신 · 대출 가능 {status["available"]:,}건</p>'
+        elif state == "error":
+            url = escape(source_url(region, query))
+            detail = f'<p>{escape(status["message"])}</p><a href="{url}" target="_blank" rel="noopener">직접 검색 ↗</a>'
+        cards.append(f"""
+            <li class="bt-search-source bt-source-{state}">
+                <div class="bt-source-heading">
+                    <strong>{region}</strong>
+                    <span class="bt-source-state"><span class="bt-source-icon" aria-hidden="true">{icon}</span>{label}</span>
+                </div>
+                {detail}
+            </li>
+        """)
+    completed = sum(status["state"] in {"success", "error"} for status in statuses.values())
+    panel.html(f"""
+        <section class="bt-search-progress" aria-label="지역별 검색 상태" role="status">
+            <div class="bt-progress-heading"><strong>도서관 검색 상태</strong><span>{completed} / {len(REGIONS)}개 처리 완료</span></div>
+            <ul class="bt-search-sources">{"".join(cards)}</ul>
+        </section>
+    """)
+
+
+def render_books(summary, results, books, total, available_only, searching=False):
+    shown = [book for book in books if loan_class(book["status"]) == "available"] if available_only else books
+    scope = "현재까지" if searching else "검색 종료"
+    summary.caption(f"{scope} · 검색원별 최대 100건 · 검색 결과 {total:,}건 중 {len(books):,}건 수신 · {len(shown):,}건 표시 · 수서역에서 가까운 순")
+    if shown:
+        results.html('<section class="bt-results" aria-label="도서 목록">' + "".join(
+            book_card(book, book["region"]) for book in shown
+        ) + "</section>")
+    elif searching:
+        results.info("다른 도서관의 응답을 기다리고 있습니다.")
+    elif not books:
+        results.info("검색 결과가 없습니다.")
+    else:
+        results.info("대출 가능한 도서를 찾지 못했습니다. 체크를 해제하면 다른 대출 상태의 도서도 볼 수 있습니다.")
+
+
+def run_combined_search(query, progress, summary, results):
     books = []
     totals = []
     errors = []
     checked_at = None
+    statuses = {region: {"state": "waiting"} for region in REGIONS}
+    render_region_status(progress, query, statuses)
+    render_books(summary, results, books, 0, True, searching=True)
     for region in REGIONS:
+        statuses[region] = {"state": "running"}
+        render_region_status(progress, query, statuses)
         try:
             region_books, total, region_checked_at = lookup(region, query, 1)
             checked_at = max(checked_at, region_checked_at) if checked_at else region_checked_at
@@ -148,14 +204,22 @@ def run_combined_search(query):
                 item["region"] = region
                 item["distance_km"] = straight_line_distance_km(region, item["library"])
                 books.append(item)
+            statuses[region] = {
+                "state": "success",
+                "count": len(region_books),
+                "available": sum(loan_class(book["status"]) == "available" for book in region_books),
+            }
         except CatalogError as error:
             errors.append((region, str(error)))
-    books.sort(key=lambda item: (
-        item["distance_km"] is None,
-        item["distance_km"] if item["distance_km"] is not None else float("inf"),
-        item["title"].casefold(),
-    ))
-    st.session_state["combined_catalog_result"] = query, books, sum(totals), checked_at or datetime.now(KST), errors
+            statuses[region] = {"state": "error", "message": str(error)}
+        books.sort(key=lambda item: (
+            item["distance_km"] is None,
+            item["distance_km"] if item["distance_km"] is not None else float("inf"),
+            item["title"].casefold(),
+        ))
+        render_region_status(progress, query, statuses)
+        render_books(summary, results, books, sum(totals), True, searching=True)
+    st.session_state["combined_catalog_result"] = query, books, sum(totals), checked_at or datetime.now(KST), errors, statuses
 
 
 st.html("""
@@ -214,35 +278,51 @@ if not st.session_state.get("search_started"):
 else:
     services.empty()
 
-if submitted:
-    query = title.strip()
-    if not query:
-        st.warning("제목, 저자 또는 ISBN을 입력해 주세요.")
-    else:
-        st.session_state["available_only"] = True
-        with st.spinner("강남구·송파구·서초구 통합도서관을 검색하고 가까운 순서로 정렬하고 있어요…"):
-            run_combined_search(query)
+new_query = title.strip() if submitted else ""
+if submitted and not new_query:
+    st.warning("제목, 저자 또는 ISBN을 입력해 주세요.")
 
-if "combined_catalog_result" in st.session_state:
-    query, books, total, checked_at, errors = st.session_state["combined_catalog_result"]
+saved_result = st.session_state.get("combined_catalog_result")
+if new_query or saved_result:
+    query = new_query or saved_result[0]
     st.subheader(f"‘{query}’ 통합도서관 검색 결과")
-    for region, message in errors:
-        st.warning(f"{region} 검색 결과를 가져오지 못했습니다: {message}")
-        st.link_button(f"{region} 통합도서관에서 직접 검색", source_url(region, query))
-    if not books:
-        st.info("검색 결과가 없습니다.")
+    progress = st.empty()
+    filter_panel = st.empty()
+    summary = st.empty()
+    results = st.empty()
+
+    if new_query:
+        st.session_state.pop("combined_catalog_result", None)
+        st.session_state["available_only"] = True
+        filter_panel.caption("대출 가능한 도서만 표시 중")
+        run_combined_search(new_query, progress, summary, results)
+        saved_result = st.session_state["combined_catalog_result"]
+
+    query, books, total, checked_at, errors = saved_result[:5]
+    if len(saved_result) == 6:
+        statuses = saved_result[5]
     else:
-        available = [book for book in books if loan_class(book["status"]) == "available"]
-        st.session_state.setdefault("available_only", True)
-        show_available_only = st.checkbox("대출 가능한 도서만 보기", key="available_only")
-        shown = available if show_available_only else books
-        st.caption(f"검색원별 첫 100건 · 전체 검색 결과 {total:,}건 중 현재 {len(books):,}건을 가져왔습니다. 수서역에서 가까운 순으로 표시합니다. 표시 중 {len(shown):,}건")
-        if shown:
-            st.html('<section class="bt-results" aria-label="도서 목록">' + "".join(
-                book_card(book, book["region"]) for book in shown
-            ) + "</section>")
-        else:
-            st.info("대출 가능한 도서를 찾지 못했습니다. 체크를 해제하면 다른 대출 상태의 도서도 볼 수 있습니다.")
+        # Results from sessions opened before the progress display was added.
+        failures = dict(errors)
+        statuses = {}
+        for region in REGIONS:
+            region_books = [book for book in books if book["region"] == region]
+            if region in failures:
+                statuses[region] = {"state": "error", "message": failures[region]}
+            else:
+                statuses[region] = {
+                    "state": "success",
+                    "count": len(region_books),
+                    "available": sum(loan_class(book["status"]) == "available" for book in region_books),
+                }
+    render_region_status(progress, query, statuses)
+    st.session_state.setdefault("available_only", True)
+    if books:
+        available_only = filter_panel.checkbox("대출 가능한 도서만 보기", key="available_only")
+    else:
+        available_only = True
+        filter_panel.empty()
+    render_books(summary, results, books, total, available_only)
 
     st.caption(f"확인 시각 {checked_at:%Y-%m-%d %H:%M:%S} (한국시간) · 대출 상태는 바뀔 수 있습니다.")
     st.caption("거리 기준: 수서역 직선거리(근사치) · 좌표 자료: [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)")
