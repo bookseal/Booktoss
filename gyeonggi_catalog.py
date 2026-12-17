@@ -1,14 +1,19 @@
-"""Public catalog adapters for three Gyeonggi cities near Suseo."""
+"""Public catalog adapters for connected Gyeonggi cities."""
 
 import re
+import ssl
+from pathlib import Path
 from urllib.parse import urlencode, urljoin
 
 import requests
 from bs4 import BeautifulSoup
+from requests.adapters import HTTPAdapter
 
 from seoul_catalog import CatalogError, CatalogUpdate, PAGE_SIZE, safe_url
 
 TARGETS = (
+    {"id": "namyangju", "provider": "city", "name": "남양주시도서관", "region": "남양주시", "url": "https://lib.nyj.go.kr/jyy/plusSearchResultList.do"},
+    {"id": "guri", "provider": "city", "name": "구리시립도서관", "region": "구리시", "url": "https://www.gurilib.go.kr/inlib/program/searchResultList.do"},
     {"id": "seongnam", "provider": "city", "name": "성남시립도서관", "region": "성남시", "url": "https://www.snlib.go.kr/intro/plusSearchResultList.do"},
     {"id": "hanam", "provider": "city", "name": "하남시립도서관", "region": "하남시", "url": "https://www.hanamlib.go.kr/kolaseek/search/plusSearchResultList.do"},
     {"id": "gwacheon", "provider": "city", "name": "과천시도서관", "region": "과천시", "url": "https://www.gclib.go.kr/lib/program/searchResultList.do"},
@@ -39,7 +44,7 @@ def common_record(target, title, author, library, room, call_number, status, cov
 
 def parse_jnet(soup, target):
     sn = target["id"] == "seongnam"
-    total = count_from(node_text(soup, ".rtitle" if sn else ".htitle.stitle"))
+    total = count_from(node_text(soup, ".rtitle, .htitle.stitle"))
     books = []
     for card in soup.select("ul.resultList > li"):
         title_node = card.select_one("dl.bookDataWrap dt.tit a")
@@ -59,10 +64,14 @@ def parse_jnet(soup, target):
         detail = None
         match = re.search(r"fnSearch(?:ResultDetail|DetailView)\((\d+),\s*(\d+),\s*'([^']+)'\)", title_node.get("onclick", ""))
         if match:
-            path = "/intro/menu/10041/program/30009/plusSearchResultDetail.do" if sn else "/kolaseek/search/plusSearchDetailView.do"
+            path = {
+                "seongnam": "/intro/menu/10041/program/30009/plusSearchResultDetail.do",
+                "hanam": "/kolaseek/search/plusSearchDetailView.do",
+                "namyangju": "/jyy/menu/10070/program/30017/plusSearchResultDetail.do",
+            }[target["id"]]
             params = dict(zip(("recKey", "bookKey", "publishFormCode"), match.groups()))
             detail = urljoin(target["url"], path) + "?" + urlencode(params)
-        books.append(common_record(target, title, fields.get("저자", ""), fields.get("도서관", ""),
+        books.append(common_record(target, title, fields.get("저자", ""), fields.get("도서관", fields.get("소장도서관", "")),
                                    fields.get("자료실", ""), fields.get("청구기호", ""),
                                    node_text(card, ".bookStateBar .txt b"), cover.get("src") if cover else None, detail))
     return books[:PAGE_SIZE], total
@@ -92,20 +101,81 @@ def parse_gwacheon(soup, target):
     return books[:PAGE_SIZE], total
 
 
+GURI_NAMES = {
+    "인창": "인창도서관", "토평": "토평도서관", "교문방정환": "교문방정환도서관",
+    "갈매": "갈매도서관", "인창작은도서관": "인창동작은도서관",
+    "교문2동": "교문2동작은도서관", "수택1동": "수택1동작은도서관", "수택": "수택작은도서관",
+}
+
+
+def parse_guri(soup, target):
+    total = count_from(node_text(soup, ".result_screen"))
+    books = []
+    for card in soup.select(".bookData"):
+        title = node_text(card, ".book_name .kor")
+        if not title:
+            continue
+        short_name = node_text(card, ".info03 span").strip("[]")
+        library = GURI_NAMES.get(short_name, short_name)
+        room = card.select_one(".info03 p")
+        if room and room.select_one("span"):
+            room.select_one("span").decompose()
+        call = card.select_one(".info02 p")
+        if call:
+            for action in call.select("button, a"):
+                action.decompose()
+        title_node = card.select_one(".book_name")
+        match = re.search(r"fnDetail\('([^']+)', '([^']+)', '([^']*)', '([^']+)'\)", title_node.get("onclick", ""))
+        detail = None
+        if match:
+            params = dict(zip(("bookKey", "speciesKey", "isbn", "pubFormCode"), match.groups()))
+            detail = urljoin(target["url"], "/inlib/menu/10018/program/30001/searchResultDetail.do") + "?" + urlencode(params)
+        cover = card.parent.select_one(".bookImg img[src]")
+        books.append(common_record(target, title, node_text(card, ".info01 .kor p"), library,
+                                   room.get_text(" ", strip=True) if room else "",
+                                   call.get_text(" ", strip=True) if call else "",
+                                   node_text(card, ".bookBtnWrap .status"), cover.get("src") if cover else None, detail))
+    return books, total
+
+
+class NamyangjuTLSAdapter(HTTPAdapter):
+    def init_poolmanager(self, *args, **kwargs):
+        # The municipal server sends an outdated intermediate. Supply its current
+        # Sectigo issuer while retaining normal CA and hostname verification.
+        context = ssl.create_default_context(cafile=requests.certs.where())
+        context.load_verify_locations(cafile=str(Path(__file__).with_name("assets") / "sectigo-dv-r36.pem"))
+        kwargs["ssl_context"] = context
+        return super().init_poolmanager(*args, **kwargs)
+
+
 def search_city(query, target):
     params = {"searchType": "SIMPLE", "searchKeyword": query, "searchRecordCount": PAGE_SIZE, "currentPageNo": 1}
     if target["id"] == "seongnam":
         params.update(searchCategory="BOOK", searchKey="ALL", searchPbLibrary="ALL")
     elif target["id"] == "hanam":
         params.update(searchCategory="ALL", searchKey="ALL")
+    elif target["id"] == "namyangju":
+        params.update(searchCategory="ALL", searchKey="ALL", searchLibrary="ALL")
+    elif target["id"] == "guri":
+        params.update(searchManageCode="ALL", searchDisplay=80)
     else:
         params.update(searchManageCode="ALL")
     try:
-        response = requests.get(target["url"], params=params, headers={"User-Agent": "Mozilla/5.0", "Referer": target["url"]}, timeout=(4, 10))
-        response.raise_for_status()
-        soup = BeautifulSoup(response.content, "html.parser")
-        parser = parse_gwacheon if target["id"] == "gwacheon" else parse_jnet
-        books, total = parser(soup, target)
+        with requests.Session() as session:
+            session.headers.update({"User-Agent": "Mozilla/5.0", "Referer": target["url"]})
+            if target["id"] == "namyangju":
+                session.mount("https://lib.nyj.go.kr/", NamyangjuTLSAdapter())
+            parser = {"gwacheon": parse_gwacheon, "guri": parse_guri}.get(target["id"], parse_jnet)
+            response = session.get(target["url"], params=params, timeout=(4, 10))
+            response.raise_for_status()
+            books, total = parser(BeautifulSoup(response.content, "html.parser"), target)
+            if target["id"] == "guri" and total > 80 and len(books) == 80:
+                params["currentPageNo"] = 2
+                response = session.get(target["url"], params=params, timeout=(4, 10))
+                response.raise_for_status()
+                more, _ = parser(BeautifulSoup(response.content, "html.parser"), target)
+                books.extend(more)
+            books = books[:PAGE_SIZE]
         if total and not books:
             raise CatalogError("도서관 검색 결과의 형식을 확인하지 못했습니다.")
         return CatalogUpdate(target, books, total)

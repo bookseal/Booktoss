@@ -13,15 +13,16 @@ REGION_PREFIXES = {
     "경기도": "경기",
     "인천광역시": "인천",
     "인천시": "인천",
-    "충청남도": "충청권",
-    "충남": "충청권",
+    "충청남도": "충청",
+    "충남": "충청",
+    "대전광역시": "충청",
     "강원도": "강원",
 }
 STATION_REGIONS = {
     label: REGION_PREFIXES[station["address"].split()[0]]
     for label, station in STATIONS.items()
 }
-STATIONS_BY_REGION = {region: [] for region in ("서울", "경기", "충청권", "인천", "강원")}
+STATIONS_BY_REGION = {region: [] for region in ("서울", "경기", "충청", "인천", "강원")}
 for label, region in STATION_REGIONS.items():
     STATIONS_BY_REGION[region].append(label)
 DEFAULT_STATION_REGION = STATION_REGIONS[DEFAULT_STATION_LABEL]

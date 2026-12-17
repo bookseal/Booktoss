@@ -10,6 +10,9 @@ DATA = json.loads(Path(__file__).with_name("seoul_library_directory.json").read_
 STATION = DATA["station"]
 NEARBY_RADIUS_KM = 5
 ALIASES = {
+    ("대전광역시", "아가랑도서관"): "아가랑도서관(분관)",
+    ("대전광역시", "유성엑스포도서관"): "유성엑스포도서관(분관)",
+
     ("성남시", "경기성남교육도서관"): "경기도교육청성남도서관",
     ("하남시", "하남미사도서관"): "하남시미사도서관",
     ("강남구", "논현문화마루(별관)"): "논현문화마루도서관(별관)",
