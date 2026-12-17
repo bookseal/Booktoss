@@ -58,11 +58,11 @@ def book_card(book, region):
     if distance is not None and direction:
         arrow, compass = direction
         distance_line = (
-            f'<span class="bt-distance" aria-label="{compass}, 약 {distance:.1f}km">'
-            f'<span aria-hidden="true">{arrow}</span> {compass} · 약 {distance:.1f}km</span>'
+            f'<span class="bt-distance" aria-label="{compass}, {distance:.1f}km">'
+            f'<span aria-hidden="true">{arrow}</span> {compass} · {distance:.1f}km</span>'
         )
     elif distance is not None:
-        distance_line = f'<span class="bt-distance">약 {distance:.1f}km</span>'
+        distance_line = f'<span class="bt-distance">{distance:.1f}km</span>'
     else:
         distance_line = '<span class="bt-distance">거리 정보 없음</span>'
     room = escape(book["room"] or "")
