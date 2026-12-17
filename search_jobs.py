@@ -20,6 +20,7 @@ GYEONGGI_TARGETS = gyeonggi_catalog.TARGETS + gyeonggi_education.TARGETS
 GYEONGGI_REGIONS = tuple(dict.fromkeys(target["region"] for target in GYEONGGI_TARGETS))
 TARGETS = SEOUL_TARGETS + GYEONGGI_TARGETS + (daejeon_catalog.TARGET,)
 REGIONS = tuple(dict.fromkeys(target["region"] for target in TARGETS))
+SEARCH_FIELDS = {"all": "전체", "title": "서명", "author": "저자명"}
 
 
 
@@ -44,6 +45,7 @@ def targets_for_origin(origin):
 class SearchJob:
     query: str
     targets: tuple
+    search_field: str = "all"
     lock: Lock = field(default_factory=Lock)
     updates: list = field(default_factory=list)
     active_targets: set = field(default_factory=set)
@@ -78,19 +80,19 @@ def run_job(job):
     education_targets = [target for target in job.targets if target.get("provider") == "education"]
 
     def search_seoul():
-        for update in seoul_catalog.search_all(job.query, seoul_targets, on_batch=job.start_targets):
+        for update in seoul_catalog.search_all(job.query, seoul_targets, on_batch=job.start_targets, search_field=job.search_field):
             job.add(update)
 
     def search_city(target):
         job.start_targets([target])
         catalog = daejeon_catalog if target["id"] == "daejeon" else gyeonggi_catalog
-        job.add(catalog.search_city(job.query, target))
+        job.add(catalog.search_city(job.query, target, job.search_field))
 
     def search_education():
         # Education catalogs share one host, so query them sequentially.
         for target in education_targets:
             job.start_targets([target])
-            job.add(gyeonggi_education.search_education(job.query, target))
+            job.add(gyeonggi_education.search_education(job.query, target, job.search_field))
 
     try:
         with ThreadPoolExecutor(max_workers=4) as pool:
@@ -133,9 +135,9 @@ class SearchJobs:
         finally:
             self.last_finish = monotonic()
 
-    def get_or_start(self, query, targets):
+    def get_or_start(self, query, targets, search_field="all"):
         targets = tuple(targets)
-        cache_key = (query, tuple(sorted(target["id"] for target in targets)))
+        cache_key = (query, search_field, tuple(sorted(target["id"] for target in targets)))
         with self.lock:
             now = monotonic()
             for key, job in list(self.jobs.items()):
@@ -146,7 +148,7 @@ class SearchJobs:
                 return self.jobs[cache_key]
             if sum(job.finished is None for job in self.jobs.values()) >= 3:
                 return None
-            job = SearchJob(query, targets)
+            job = SearchJob(query, targets, search_field)
             self.jobs[cache_key] = job
             while len(self.jobs) > 16:
                 key = next(key for key, value in self.jobs.items() if value.finished is not None)

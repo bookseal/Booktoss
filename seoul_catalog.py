@@ -31,10 +31,10 @@ class CatalogUpdate:
     error: str = ""
 
 
-def search_params(query, targets):
+def search_params(query, targets, search_field="all"):
     return {
         "id": str(time_ns() // 10_000),
-        "category1": "0", "category2": "0", "category3": "0",
+        "category1": {"all": "0", "title": "1", "author": "4"}[search_field], "category2": "0", "category3": "0",
         "text1": query, "text2": "", "text3": "",
         "op": "0", "op2": "0", "year1": "", "year2": "",
         "dbnum": " ".join(target["id"] for target in targets),
@@ -114,8 +114,8 @@ def parse_records(root, target):
     return books, total
 
 
-def search_batch(session, query, targets):
-    params = search_params(query, targets)
+def search_batch(session, query, targets, search_field="all"):
+    params = search_params(query, targets, search_field)
     pending = {target["id"]: target for target in targets}
     started = monotonic()
     deadline = started + BATCH_TIMEOUT
@@ -172,7 +172,7 @@ def search_batch(session, query, targets):
         yield CatalogUpdate(target, [], 0, "응답 대기 시간 초과 또는 확인 실패")
 
 
-def search_all(query, targets=TARGETS, on_batch=None):
+def search_all(query, targets=TARGETS, on_batch=None, search_field="all"):
     """Yield one verified catalog result at a time, in portal-sized batches."""
     with requests.Session() as session:
         session.headers.update({"X-Requested-With": "XMLHttpRequest", "Referer": SOURCE_URL})
@@ -184,4 +184,4 @@ def search_all(query, targets=TARGETS, on_batch=None):
                 sleep(2)
             if on_batch:
                 on_batch(batch)
-            yield from search_batch(session, query, batch)
+            yield from search_batch(session, query, batch, search_field)

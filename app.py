@@ -10,7 +10,7 @@ from urllib.parse import quote
 import streamlit as st
 
 from seoul_catalog import SOURCE_URL
-from search_jobs import TARGETS, GYEONGGI_REGIONS, SearchJobs, targets_for_origin
+from search_jobs import TARGETS, GYEONGGI_REGIONS, SEARCH_FIELDS, SearchJobs, targets_for_origin
 from library_directory import NEARBY_RADIUS_KM, distance_km
 from station_directory import (
     STATIONS, DEFAULT_STATION_LABEL, STATION_REGIONS, STATIONS_BY_REGION, DEFAULT_STATION_REGION,
@@ -269,9 +269,12 @@ else:
     st.session_state.pop("active_job", None)
 
 with st.form("catalog-search", border=False):
-    input_column, button_column = st.columns([7, 1.4], vertical_alignment="bottom")
+    field_column, input_column, button_column = st.columns([1.5, 5.5, 1.4], vertical_alignment="bottom")
+    with field_column:
+        search_field = st.selectbox("검색 조건", options=list(SEARCH_FIELDS), format_func=SEARCH_FIELDS.get,
+                                    label_visibility="collapsed", key="search_field", placeholder="검색 조건")
     with input_column:
-        title = st.text_input("책 검색", placeholder="제목, 저자 또는 ISBN", max_chars=160, label_visibility="collapsed")
+        title = st.text_input("책 검색", placeholder="검색어를 입력하세요", max_chars=160, label_visibility="collapsed")
     with button_column:
         submitted = st.form_submit_button("검색", type="primary", use_container_width=True, disabled=origin is None)
 
@@ -285,7 +288,7 @@ else:
 
 search_hint = st.empty()
 if not st.session_state.get("search_started"):
-    search_hint.caption("제목·저자·ISBN으로 검색합니다. 기준 위치 직선 5km 이내의 도서관을 가까운 순으로 표시합니다.")
+    search_hint.caption("전체·서명·저자명 중 검색 조건을 선택할 수 있습니다. 기준 위치 직선 5km 이내의 도서관을 가까운 순으로 표시합니다.")
 else:
     search_hint.empty()
 
@@ -319,20 +322,24 @@ else:
     services.empty()
 
 new_query = title.strip() if submitted else ""
+new_search_field = search_field if submitted else st.session_state.get("active_search_field", "all")
 if submitted and not new_query:
     st.warning("제목, 저자 또는 ISBN을 입력해 주세요.")
 if not new_query and location_changed:
     new_query = st.session_state.get("active_query", "")
+    new_search_field = st.session_state.get("active_search_field", "all")
 
 if new_query and origin:
-    job = search_manager(id(SearchJobs)).get_or_start(new_query, nearby_targets) if nearby_targets else None
+    job = search_manager(id(SearchJobs)).get_or_start(new_query, nearby_targets, new_search_field) if nearby_targets else None
     if nearby_targets and job is None:
         st.warning("검색 대기열이 가득 찼습니다. 잠시 뒤 다시 검색해 주세요.")
         if location_changed:
             st.session_state.pop("active_query", None)
+            st.session_state.pop("active_search_field", None)
             st.session_state.pop("active_job", None)
     else:
         st.session_state["active_query"] = new_query
+        st.session_state["active_search_field"] = new_search_field
         st.session_state["active_job"] = job
         st.session_state["available_only"] = True
         st.session_state["visible_count"] = RESULT_PAGE_SIZE
@@ -345,7 +352,8 @@ if query and origin:
 
     @st.fragment(run_every=1 if was_running else None)
     def search_results():
-        st.subheader(f"‘{query}’ 도서관 검색 결과")
+        field_label = SEARCH_FIELDS[st.session_state.get("active_search_field", "all")]
+        st.subheader(f"‘{query}’ 도서관 검색 결과 · {field_label}")
         if not job:
             st.info("선택한 위치의 5km 이내에서 조회할 수 있는 검색원이 없습니다.")
             return

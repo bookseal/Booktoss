@@ -40,9 +40,9 @@ def parse_response(soup, target):
     return books[:PAGE_SIZE], total
 
 
-def search_city(query, target):
+def search_city(query, target, search_field="all"):
     try:
-        response = requests.get(target["url"], params={"st": "KWRD", "si": "TOTAL", "q": query, "cpp": PAGE_SIZE},
+        response = requests.get(target["url"], params={"st": "KWRD", "si": {"all": "TOTAL", "title": "1", "author": "2"}[search_field], "q": query, "cpp": PAGE_SIZE},
                                 headers={"User-Agent": "Mozilla/5.0"}, timeout=(4, 12))
         response.raise_for_status()
         books, total = parse_response(BeautifulSoup(response.content, "html.parser"), target)
