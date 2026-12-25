@@ -2522,7 +2522,7 @@
   {"area": "세종", "district": "세종시", "name": "연동면작은도서관", "lat": 36.5553423, "lon": 127.3273282, "address": "세종특별자치시 연동면 장욱진로7", "url": "https://www.smalllibrary.org/library/detail/3003376", "kind": "작은도서관"},
   {"area": "세종", "district": "세종시", "name": "장군면작은도서관", "lat": 36.49994486, "lon": 127.2081316, "address": "세종특별자치시 장군면 장척로437-7", "url": "https://www.smalllibrary.org/library/detail/1942546", "kind": "작은도서관"},
   {"area": "세종", "district": "세종시", "name": "전의나무도서관", "lat": 36.68109425, "lon": 127.195188, "address": "세종특별자치시 전의면 운주산로 1276", "url": "https://www.smalllibrary.org/library/detail/3657822", "kind": "작은도서관"},
-  {"area": "세종", "district": "세종시", "name": "전의도래샘작은도서관", "lat": 36.59737886, "lon": 127.2941559, "address": "세종특별자치시 조치원읍 신흥샛터3길3", "url": "https://www.smalllibrary.org/library/detail/1048936", "kind": "작은도서관"},
+  {"area": "세종", "district": "세종시", "name": "전의면작은도서관", "lat": 36.6798922845268, "lon": 127.208598851749, "address": "세종특별자치시 전의면 동신길 10 전의복지회관", "url": "https://www.mcst.go.kr/slibrary/library/detail/1048936", "aliases": ["전의도래샘작은도서관"], "kind": "작은도서관"},
   {"area": "세종", "district": "세종시", "name": "조치원어린이도서관", "lat": 36.5973788637314, "lon": 127.294155933509, "address": "세종특별자치시 조치원읍 신흥샛터3길 3 조치원어린이도서관", "url": "https://www.mcst.go.kr/slibrary/library/detail/1611430", "kind": "작은도서관"},
   {"area": "세종", "district": "세종시", "name": "조치원읍도서관", "lat": 36.595673778195, "lon": 127.287934964093, "address": "세종특별자치시 조치원읍 대첩로 76 4층 도서관", "url": "https://www.mcst.go.kr/slibrary/library/detail/3239184", "kind": "작은도서관"},
   {"area": "세종", "district": "세종시", "name": "종촌동도서관", "lat": 36.5046345, "lon": 127.2468694, "address": "세종특별자치시 도움3로125", "url": "https://lib.sejong.go.kr/jongchon/", "kind": "공공도서관"},

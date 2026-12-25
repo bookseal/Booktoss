@@ -54,6 +54,6 @@ class RegionalTests(unittest.TestCase):
         def codes(radius):
             return next(t["branch_codes"] for t in regional.nearby_targets(origin, radius, (), False)
                         if t["portal"] == "세종시 도서관포털")
-        self.assertEqual(codes(5), ("MZ",))
+        self.assertCountEqual(codes(5), ("MZ", "MK"))
         self.assertNotIn("MW", codes(10))
         self.assertIn("MW", codes(15))
