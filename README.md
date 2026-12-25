@@ -21,7 +21,7 @@ BookToss는 전국 도서관의 소장 정보를 가까운 지역부터 검색�
 
 ### 지역 통합도서관
 
-주변 도서관의 시도·시군구에 맞춰 공식 사이트 98곳 중 해당 링크를 표시합니다. 지점 코드와 좌표를 대조한 [강원교육청](https://lib.gwe.go.kr/portal/menu/568/book/search) 22곳, [인제군](https://lib.inje.go.kr/injegr/site/search/bookSearch.do) 3곳, [세종](https://lib.sejong.go.kr/portal/site/search/bookSearch.do) 20곳, [울산 동구](https://library.donggu.ulsan.kr/main/site/search/bookSearch.do) 6곳, [김해시](https://lib.gimhae.go.kr/) 47곳은 반경에 새로 포함되는 지점 코드를 모아 검색원별 첫 페이지를 조회합니다. 김해시 자료검색은 HTTP만 지원해 별도 선택 시에만 검색어와 지점 코드를 전송합니다. 원본 사이트의 접속 제한이나 응답 지연 시 지역 검색이 실패할 수 있습니다.
+주변 도서관의 시도·시군구에 맞춰 공식 사이트 98곳 중 해당 링크를 표시합니다. 지점 코드와 좌표를 대조한 [강원교육청](https://lib.gwe.go.kr/portal/menu/568/book/search) 22곳, [인제군](https://lib.inje.go.kr/injegr/site/search/bookSearch.do) 3곳, [세종](https://lib.sejong.go.kr/portal/site/search/bookSearch.do) 21곳, [울산 동구](https://library.donggu.ulsan.kr/main/site/search/bookSearch.do) 6곳, [김해시](https://lib.gimhae.go.kr/) 47곳은 반경에 새로 포함되는 지점 코드를 모아 검색원별 첫 페이지를 조회합니다. 김해시 자료검색은 HTTP만 지원해 별도 선택 시에만 검색어와 지점 코드를 전송합니다. 원본 사이트의 접속 제한이나 응답 지연 시 지역 검색이 실패할 수 있습니다.
 
 인제군·세종·울산 동구의 전체 검색은 제목 기준입니다. 강원교육청은 통합검색 첫 페이지에서 서명·저자 조건을 적용합니다. 검색 결과가 없더라도 도서관의 모든 자료를 확인한 것은 아닙니다.
 

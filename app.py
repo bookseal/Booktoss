@@ -477,7 +477,12 @@ if query and origin and jobs:
         national_only = targets == (national_catalog.TARGET,)
         available_only = False if national_only else st.checkbox("대출 가능한 도서만 보기", key="available_only")
         if not searching and any(u.error for u in updates):
-            st.warning("응답하지 않은 검색원이 있습니다. 검색을 다시 누르거나 공식 사이트에서 확인해 주세요.")
+            for reason in dict.fromkeys(u.error for u in updates if u.error and "portal" in u.target):
+                affected = dict.fromkeys(u.target["region"] for u in updates
+                                         if "portal" in u.target and u.error == reason)
+                st.warning(f"{', '.join(affected)} · {reason} — 결과에 포함되지 않았습니다. 아래 직접 검색을 이용해 주세요.")
+            if any(u.error and "portal" not in u.target for u in updates):
+                st.warning("응답하지 않은 검색원이 있습니다. 검색을 다시 누르거나 공식 사이트에서 확인해 주세요.")
         # Give users a client-side route even while the cloud host is waiting.
         failed = {u.target.get("portal") for u in updates if u.error}
         for local in regional_catalog.nearby_targets(origin, radius, (), include_http=True):
