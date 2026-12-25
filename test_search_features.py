@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 from urllib.parse import unquote_plus
-from multi_search import common_branches
+from multi_search import common_branches, loan_summary
 from seoul_catalog import CatalogUpdate
 from search_jobs import SearchJobs
 import search_health
@@ -23,6 +23,14 @@ class SearchFeatureTest(unittest.TestCase):
         self.assertFalse(common_branches(sources, A, 5, True))
         sources["나"].append(book(A, "나"))
         self.assertEqual(len(common_branches(sources, A, 5, True)), 1)
+
+    def test_loan_summary_per_title(self):
+        group = {"가": [book(A, "가", "대출중"), book(A, "가")], "나": [book(A, "나", "미확인")]}
+        self.assertEqual(loan_summary(group), "1/2권 대출 가능 · 1권 미확인")
+        group["나"].append(book(A, "나"))
+        self.assertEqual(loan_summary(group), "2권 모두 대출 가능")
+        group["다"] = [book(A, "다", "대출중")]
+        self.assertEqual(loan_summary(group), "2/3권 대출 가능 · 1권 대출 불가")
 
     def test_multi_queue_atomic(self):
         manager = SearchJobs()
