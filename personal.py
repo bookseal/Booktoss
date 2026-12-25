@@ -11,34 +11,10 @@ from location_control import read_position
 _FIELDS = ("all", "title", "author")
 _shelf = st.components.v2.component(
     "booktoss_personal",
-    html="""
-    <details>
-      <summary>내 서재 · 즐겨찾기</summary>
-      <div id="shelf"></div>
-      <p id="notice" role="status"></p>
-    </details>
-    """,
-    css="""
-    details {border:1px solid #d2e1d8;border-radius:14px;background:#f8fbf9;color:#21382f;font:inherit;font-size:.94rem;}
-    summary {cursor:pointer;font-weight:650;padding:.7rem 1rem;color:#285f46;}
-    #shelf {padding:0 1rem .8rem;}
-    h3 {font-size:1rem;margin:.8rem 0 .4rem;}
-    p {color:#506057;font-size:.88rem;margin:.4rem 0;line-height:1.5;}
-    #notice:not(:empty) {margin:0 1rem .75rem;font-weight:600;}
-    form, .row, .items, .chip, label {display:flex;align-items:center;gap:.35rem;flex-wrap:wrap;}
-    .items,.row {margin:.4rem 0;}
-    .chip {background:white;border-radius:10px;border:1px solid #cedbd2;max-width:100%;gap:0;flex-wrap:nowrap;}
-    input,button {font:inherit;min-height:2.2rem;color:inherit;}
-    input[type=text] {border:1px solid #9ab0a4;background:white;padding:0 .65rem;border-radius:9px;flex:1;min-width:7rem;}
-    input[type=checkbox] {margin:0 .1rem 0 .6rem;accent-color:#285f46;width:1rem;cursor:pointer;}
-    button {border:1px solid #b3cbbd;cursor:pointer;background:#fff;border-radius:9px;padding:.3rem .65rem;overflow-wrap:anywhere;}
-    .chip button {border:0;text-align:left;}
-    button.primary {background:#285f46;color:#fff;border-color:#285f46;}
-    button:hover:not(:disabled) {box-shadow:inset 0 0 0 2px #709681;}
-    button:disabled {opacity:.55;cursor:default;}
-    button:focus-visible, summary:focus-visible,input:focus-visible {outline:2px solid #285f46;outline-offset:2px;}
-    """,
-    js=Path(__file__).with_name("personal.js").read_text(encoding="utf-8"),
+    html='<div id="shelf"></div><p id="notice" role="status"></p>',
+    css=Path(__file__).with_suffix(".css").read_text(encoding="utf-8"),
+    js=Path(__file__).with_name("shelf_state.js").read_text(encoding="utf-8") + "\n" +
+       Path(__file__).with_suffix(".js").read_text(encoding="utf-8"),
 )
 
 
@@ -51,6 +27,8 @@ def validate_action(action, origins, label):
     if not isinstance(action, dict):
         return None
     kind = action.get("kind")
+    if kind == "shelf":
+        return {"kind": "shelf"}
     if kind in ("origin", "restore"):
         # Drop a delayed auto-restore if the user already selected a place.
         if kind == "restore" and (not label or action.get("from") != label):
@@ -89,6 +67,12 @@ def render_personal(origins, label, current_location, query, field):
     state = st.session_state
     restore = "_shelf_started" not in state and bool(label and not current_location and not query)
     state["_shelf_started"] = True
-    data = dict(label=label, position=current_location, restore=restore, query=query or "", field=field)
+    data = dict(view="side", label=label, position=current_location, restore=restore, query=query or "", field=field)
     result = _shelf(key="personal_shelf", data=data, on_action_change=lambda: None)
     return validate_action(result.action, origins, label)
+
+
+def render_bookcase():
+    data = dict(view="home", full=st.session_state.get("full_shelf", False))
+    result = _shelf(key="bookcase", data=data, on_action_change=lambda: None)
+    return validate_action(result.action, {}, None)

@@ -18,7 +18,7 @@ import regional_catalog
 import multi_search
 import search_health
 import search_bar
-from personal import render_personal
+from personal import render_personal, render_bookcase
 from results_view import loan_class, publication_year, map_links, render_band_content, deduplicate
 import visit_info
 from origin_filter import group_options
@@ -99,6 +99,12 @@ def book_card(book, region):
         if address:
             branch_line = f'<p class="bt-library-detail">{address}</p>'
         branch_line += visit_info.visit_html(branch)
+    if len(book["title"]) <= 160:
+        links.append(
+            f'<button class="bt-save" type="button" data-title="{title}" '
+            f'data-author="{escape(book["author"] or "")}" data-cover="{escape(book["cover_url"] or "")}">'
+            '♡ 서재 담기</button>'
+        )
     actions = f'<div class="bt-actions">{"".join(links)}</div>' if links else ""
     return f"""
     <article class="bt-card">
@@ -307,7 +313,8 @@ if event.get("kind") in ("origin", "gps"):
 action = search_bar.render(origin_label)
 if action.get("kind") == "place":
     pick_origin()
-elif action.get("kind") == "home":
+elif action.get("kind") == "home" or event.get("kind") == "shelf":
+    st.session_state["full_shelf"] = event.get("kind") == "shelf"
     for key in ("radius_jobs", "active_query", "active_search_field", "multi_jobs", "multi_draft", "search_started"):
         st.session_state.pop(key, None)
     advance_bar()
@@ -340,21 +347,20 @@ include_http = bool(near_gimhae and st.checkbox(
 submitted = event.get("kind") == "search"
 example = False
 if not st.session_state.get("search_started") and not submitted:
-    st.html("""
+    st.html(f"""
 <header class="bt-hero">
     <div class="bt-copy">
         <h1>읽고 싶은 책, <wbr>한곳에 다 있을까요?</h1>
         <p>내 주변이나 퇴근길 역 근처 도서관의 대출 가능 여부를 확인하세요.</p>
         <p>제목을 두세 개 넣으면 한곳에서 모두 빌릴 수 있는지도 보여드려요.</p>
     </div>
-    <div class="bt-art" aria-hidden="true">
-        <span class="bt-orbit"></span>
-        <span class="bt-pin"></span>
-        <span class="bt-book bt-top"></span>
-        <span class="bt-book bt-base"></span>
-    </div>
+    <div class="bt-art" aria-hidden="true"><img src="{service_icon("library.svg")}" alt="" width="480" height="266"></div>
 </header>
 """)
+    bookcase_action = render_bookcase()
+    if bookcase_action:
+        event = bookcase_action
+        submitted = event["kind"] == "search"
     example = st.button("『채식주의자』와 『소년이 온다』 함께 찾아보기 · 5km",
                         key="sample_books", disabled=not origin, use_container_width=True)
 if event.get("kind") == "multi" or example:
