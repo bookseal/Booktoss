@@ -182,7 +182,7 @@ h2.bt-result-title { padding:0; margin:.25rem 0 0; font-size:clamp(1.38rem,2.5vw
   .st-key-result_tools [role="radiogroup"] { gap:0 1.5rem; }
 }
 @media(max-width:768px) {
-  [data-testid="stExpandSidebarButton"] { display:none; }
+  html.bt-has-menu [data-testid="stExpandSidebarButton"] { display:none; }
   [data-testid="stSidebar"][data-collapsed="false"] { width:min(85vw,320px)!important; }
   [data-testid="stMain"] { scroll-padding-top:185px; }
   [data-testid="stMainBlockContainer"] { padding-inline:1rem; }

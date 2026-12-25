@@ -1,24 +1,5 @@
 """Browser location request, initiated only by a user click."""
 
-from pathlib import Path
-
-import streamlit as st
-
-location_button = st.components.v2.component(
-    "booktoss_location",
-    html='<button type="button">📍 현재 위치 사용</button>',
-    css='''
-        button {
-            font: inherit; color: var(--st-text-color); background: var(--st-background-color);
-            border: 1px solid var(--st-border-color); border-radius: .5rem;
-            padding: .45rem .8rem; cursor: pointer; width: 100%; min-height:44px;
-        }
-        button:hover { color: var(--st-primary-color); border-color: var(--st-primary-color); }
-        button:disabled { cursor: wait; opacity: .65; }
-    ''',
-    js=Path(__file__).with_suffix(".js").read_text(encoding="utf8"),
-)
-
 
 def read_position(event):
     """Validate browser-provided coordinates before using them in calculations."""

@@ -1,21 +1,10 @@
 """Browser-only personal shelf. Only explicit actions travel back to Python."""
 
 from datetime import datetime
-from pathlib import Path
-
-import streamlit as st
-
 from location_control import read_position
 
 
 _FIELDS = ("all", "title", "author")
-_shelf = st.components.v2.component(
-    "booktoss_personal",
-    html='<div id="shelf"></div><p id="notice" role="status"></p>',
-    css=Path(__file__).with_suffix(".css").read_text(encoding="utf-8"),
-    js=Path(__file__).with_name("shelf_state.js").read_text(encoding="utf-8") + "\n" +
-       Path(__file__).with_suffix(".js").read_text(encoding="utf-8"),
-)
 
 
 def _valid_title(value):
@@ -61,18 +50,3 @@ def validate_action(action, origins, label):
             if len(queries) == len(items):
                 return {"kind": "multi", "queries": queries}
     return None
-
-
-def render_personal(origins, label, current_location, query, field):
-    state = st.session_state
-    restore = "_shelf_started" not in state and bool(label and not current_location and not query)
-    state["_shelf_started"] = True
-    data = dict(view="side", label=label, position=current_location, restore=restore, query=query or "", field=field)
-    result = _shelf(key="personal_shelf", data=data, on_action_change=lambda: None)
-    return validate_action(result.action, origins, label)
-
-
-def render_bookcase():
-    data = dict(view="home", full=st.session_state.get("full_shelf", False))
-    result = _shelf(key="bookcase", data=data, on_action_change=lambda: None)
-    return validate_action(result.action, {}, None)
