@@ -153,7 +153,7 @@ def get_city_page(session, target, params):
         response = session.get(target["url"], params=params, timeout=(4, 10))
     except requests.exceptions.SSLError:
         raise
-    except requests.exceptions.ConnectionError:
+    except (requests.exceptions.ConnectionError, requests.exceptions.ReadTimeout):
         if target["id"] != "guri":
             raise
         # Both hostnames serve the city's same public catalog. Retry a failed
@@ -164,7 +164,7 @@ def get_city_page(session, target, params):
     return BeautifulSoup(response.content, "html.parser")
 
 
-def search_city(query, target, search_field="all"):
+def city_params(query, target, search_field="all"):
     params = {"searchType": "SIMPLE", "searchKeyword": query, "searchRecordCount": PAGE_SIZE, "currentPageNo": 1}
     search_key = {"all": "ALL", "title": "TITLE", "author": "AUTHOR"}[search_field]
     if target["id"] == "seongnam":
@@ -179,6 +179,17 @@ def search_city(query, target, search_field="all"):
             params.update(searchType="ADVANCED", searchKeyword="")
             field = {"title": "searchAdvTitle", "author": "searchAdvAuthor"}[search_field]
             params[field] = query
+    return params
+
+
+def guri_search_link(query, search_field):
+    from urllib.parse import urlencode
+    target = next(item for item in TARGETS if item["id"] == "guri")
+    return target["url"] + "?" + urlencode(city_params(query, target, search_field))
+
+
+def search_city(query, target, search_field="all"):
+    params = city_params(query, target, search_field)
     try:
         with requests.Session() as session:
             session.headers.update({"User-Agent": "Mozilla/5.0", "Referer": target["url"]})
@@ -196,6 +207,10 @@ def search_city(query, target, search_field="all"):
         return CatalogUpdate(target, books, total)
     except requests.exceptions.SSLError:
         return CatalogUpdate(target, [], 0, "도서관 HTTPS 인증서 검증 실패")
+    except requests.exceptions.ConnectTimeout:
+        return CatalogUpdate(target, [], 0, "도서관 서버 접속 시간 초과")
+    except requests.exceptions.ReadTimeout:
+        return CatalogUpdate(target, [], 0, "도서관 응답 대기 시간 초과")
     except requests.exceptions.Timeout:
         return CatalogUpdate(target, [], 0, "도서관 연결 또는 응답 시간 초과")
     except requests.exceptions.HTTPError as error:
