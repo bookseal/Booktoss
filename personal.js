@@ -4,7 +4,12 @@ export default function ({parentElement, setTriggerValue, data}) {
     const notice = parentElement.querySelector("#notice");
     const side = data.view === "side";
     const notify = msg => notice.textContent = msg;
-    const send = action => setTriggerValue("action", action);
+    const send = action => {
+        if (side && action.kind !== "restore" && window.matchMedia("(max-width:768px)").matches) {
+            document.querySelector('button[aria-controls="stSidebar"][aria-expanded="true"]')?.click();
+        }
+        setTriggerValue("action", action);
+    };
     const fields = {all: "전체", title: "제목", author: "저자"};
     // Both components live in the same Streamlit document, including when
     // storage is blocked. Never send the saved collection back to Python.
@@ -205,6 +210,9 @@ export default function ({parentElement, setTriggerValue, data}) {
             button.setAttribute("aria-pressed", String(saved));
         }
     }
+    function onImageError(event) {
+        if (event.target.matches?.(".bt-cover-image")) event.target.hidden = true;
+    }
     function toggle(event) {
         const target = event.target.closest?.(".bt-results .bt-save");
         if (!target) return;
@@ -239,6 +247,7 @@ export default function ({parentElement, setTriggerValue, data}) {
     let observer;
     if (side) {
         document.addEventListener("click",toggle);
+        document.addEventListener("error",onImageError,true);
         observer = new MutationObserver(records=>{
             if (records.some(r=>[...r.addedNodes].some(el=>el.nodeType===1 && (el.matches(".bt-save") || el.querySelector(".bt-save"))))) updateButtons();
         });
@@ -247,6 +256,7 @@ export default function ({parentElement, setTriggerValue, data}) {
     return () => {
         observer?.disconnect();
         document.removeEventListener("click",toggle);
+        document.removeEventListener("error",onImageError,true);
         cache.listeners.delete(draw);
     };
 }

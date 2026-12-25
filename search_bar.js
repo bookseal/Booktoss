@@ -24,6 +24,15 @@ export default function ({parentElement, setTriggerValue, data}) {
         expand(Boolean(data.draft?.open));
         if (data.revision) document.querySelector("main")?.scrollTo(0, 0);
     }
+    find("#open-menu").onclick = () => {
+        document.querySelector('[data-testid="stExpandSidebarButton"]')?.click();
+    };
+    const hint = () => {
+        input.placeholder = input.clientWidth < 235 ? "제목·작가 검색" : "책 제목이나 작가를 검색하세요";
+    };
+    const resize = new ResizeObserver(hint);
+    resize.observe(input);
+    hint();
     find("#home").onclick = () => {
         titles.value = "";
         radius.selectedIndex = 0;
@@ -59,4 +68,5 @@ export default function ({parentElement, setTriggerValue, data}) {
         }
         send({kind:"multi",queries,radius:Number(radius.value)});
     };
+    return () => resize.disconnect();
 }

@@ -11,6 +11,11 @@ _bar = st.components.v2.component(
     html="""
     <header>
       <div class="row">
+        <button type="button" id="open-menu" aria-label="위치와 내 서재 메뉴 열기">
+          <svg width="23" height="23" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M3 5h18M3 12h18M3 19h18"/>
+          </svg>
+        </button>
         <button type="button" id="home" aria-label="BookToss 홈">
           <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
             <path d="M3 6Q11 5 15 10V29Q10 25 3 25Z" fill="#287154"/>
