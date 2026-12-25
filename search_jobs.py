@@ -8,6 +8,7 @@ from time import monotonic, sleep
 from datetime import datetime, timezone
 
 import logging
+import search_health
 
 import seoul_catalog
 import gyeonggi_catalog
@@ -75,6 +76,7 @@ class SearchJob:
     lock: Lock = field(default_factory=Lock)
     updates: list = field(default_factory=list)
     active_targets: set = field(default_factory=set)
+    start_times: dict = field(default_factory=dict)
     preview: object | None = None
     started: float | None = None
     first_result: float | None = None
@@ -87,7 +89,9 @@ class SearchJob:
 
     def start_targets(self, targets):
         with self.lock:
-            self.active_targets.update(target["id"] for target in targets)
+            for target in targets:
+                self.start_times[target["id"]] = monotonic()
+                self.active_targets.add(target["id"])
 
     def preview_national(self, books):
         with self.lock:
@@ -102,6 +106,9 @@ class SearchJob:
         with self.lock:
             if update.target.get("provider") == "national":
                 self.preview = None
+            start = self.start_times.pop(update.target["id"], None)
+            if start is not None:
+                search_health.record(update, monotonic() - start)
             self.active_targets.discard(update.target["id"])
             self.updates.append(update)
             if update.books and self.first_result is None:
@@ -152,8 +159,8 @@ def run_job(job):
             for future in as_completed(futures):
                 try:
                     future.result()
-                except Exception:
-                    logging.exception("Catalog search worker failed")
+                except Exception as error:
+                    logging.error("Catalog search worker failed (%s)", type(error).__name__)
     finally:
         seen = {update.target["id"] for update in job.snapshot()[0]}
         for target in job.targets:
@@ -184,22 +191,29 @@ class SearchJobs:
             self.last_finish = monotonic()
 
     def get_or_start(self, query, targets, search_field="all"):
+        jobs = self.get_many([query], targets, search_field)
+        return jobs[0] if jobs else None
+
+    def get_many(self, queries, targets, search_field="title"):
+        """Reserve all missing jobs together so rejected searches leave no queued work."""
         targets = tuple(targets)
-        cache_key = (query, search_field, tuple(sorted(target["id"] for target in targets)))
+        ids = tuple(sorted(target["id"] for target in targets))
+        keys = [(query, search_field, ids) for query in queries]
         with self.lock:
             now = monotonic()
             for key, job in list(self.jobs.items()):
                 if job.finished is not None and (now - job.finished >= 60 or any(u.error for u in job.updates)):
                     self.jobs.pop(key)
-            if cache_key in self.jobs:
-                self.jobs.move_to_end(cache_key)
-                return self.jobs[cache_key]
-            if sum(job.finished is None for job in self.jobs.values()) >= 3:
+            pending = sum(job.finished is None for job in self.jobs.values())
+            if pending + len(set(keys).difference(self.jobs)) > 3:
                 return None
-            job = SearchJob(query, targets, search_field)
-            self.jobs[cache_key] = job
+            for key in keys:
+                if key not in self.jobs:
+                    job = SearchJob(key[0], targets, search_field)
+                    self.jobs[key] = job
+                    self.pool.submit(self._run, job)
+                self.jobs.move_to_end(key)
             while len(self.jobs) > 16:
-                key = next(key for key, value in self.jobs.items() if value.finished is not None)
-                self.jobs.pop(key)
-            self.pool.submit(self._run, job)
-            return job
+                old = next(k for k, job in self.jobs.items() if job.finished is not None and k not in keys)
+                self.jobs.pop(old)
+            return tuple(self.jobs[key] for key in keys)

@@ -121,7 +121,7 @@ def parse_holdings(soup, bib, title, author):
         detail = BASE + "searchResultDetail.do?publishFormCode=BO&bibKey=" + bib
         record = common_record(TARGET, title, author, branch["name"], "", fields.get("청구기호", ""),
                                "소장 · 대출 상태 미확인", detail=detail)
-        yield dict(record, branch=branch, catalog_source="kolisnet")
+        yield dict(record, branch=branch, catalog_source="kolisnet", year=fields.get("발행년"))
 
 
 def read_page(session, path, params):

@@ -101,6 +101,8 @@ def parse_records(root, target):
         books.append({
             "title": title,
             "author": content("Author"),
+            "year": content("PubYear", "Year", "PubDate", "PublishYear", "발행년도", "발행년"),
+            "registration": content("RegNo", "AccessionNo", "등록번호"),
             "library": library,
             "room": content("Location", "Area"),
             "call_number": content("CallNo", "Call No"),

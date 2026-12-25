@@ -5,7 +5,7 @@ from urllib.parse import urljoin
 import requests
 from bs4 import BeautifulSoup
 
-from gyeonggi_catalog import common_record, count_from, node_text
+from gyeonggi_catalog import common_record, count_from, node_text, year_from
 from seoul_catalog import CatalogError, CatalogUpdate, PAGE_SIZE
 
 TARGET = {
@@ -25,6 +25,7 @@ def parse_response(soup, target):
         author = fields["저자"].get_text(" ", strip=True) if fields.get("저자") else ""
         call_number = fields["청구기호"].get_text(" ", strip=True) if fields.get("청구기호") else ""
         cover = card.select_one("dd.book img[src]")
+        year = year_from({k: v.get_text(" ", strip=True) for k, v in fields.items() if v})
         for holding in card.select(".holding .location a"):
             status = holding.select_one(".availableBtn")
             status_text = status.get_text(" ", strip=True) if status else ""
@@ -36,7 +37,7 @@ def parse_response(soup, target):
             books.append(common_record(target, title_node.get_text(" ", strip=True), author,
                                        library, "", call_number, status_text,
                                        cover.get("src") if cover else None,
-                                       urljoin(target["url"], title_node["href"])))
+                                       urljoin(target["url"], title_node["href"]), year=year))
     return books[:PAGE_SIZE], total
 
 
