@@ -116,7 +116,7 @@ def book_card(book, region):
     </article>"""
 
 
-st.set_page_config(page_title="BookToss", page_icon="📚", layout="wide")
+st.set_page_config(page_title="BookToss · 가까운 도서관에서 책 찾기", page_icon="📚", layout="wide")
 st.html(Path(__file__).with_name("catalog.css"))
 
 
@@ -224,10 +224,23 @@ def collect_results(updates, targets, origin, radius, active_targets):
     return deduplicate(books), total, received, statuses
 
 
-st.html("""
+if st.session_state.get("search_started"):
+    st.html('<header class="bt-compact"><h1>BookToss</h1></header>')
+else:
+    st.html("""
 <header class="bt-hero">
-    <h1>BookToss</h1>
-    <p>전국 도서관에서 가까운 소장처와 대출 상태를 확인하세요</p>
+    <div class="bt-copy">
+        <div class="bt-brand">BookToss</div>
+        <h1>읽고 싶은 책, <wbr>한곳에 다 있을까요?</h1>
+        <p>내 주변이나 퇴근길 역 근처 도서관의 대출 가능 여부를 확인하세요.</p>
+        <p>제목을 두세 개 넣으면 한곳에서 모두 빌릴 수 있는지도 보여드려요.</p>
+    </div>
+    <div class="bt-art" aria-hidden="true">
+        <span class="bt-orbit"></span>
+        <span class="bt-pin"></span>
+        <span class="bt-book bt-top"></span>
+        <span class="bt-book bt-base"></span>
+    </div>
 </header>
 """)
 # Results from the previous expandable search session cannot be used here.
@@ -366,38 +379,33 @@ with st.expander("여러 책을 함께 소장한 도서관 찾기"):
                                max_chars=482, height=100, help="서로 다른 제목을 2~3개 입력하세요.")
         multi_radius = st.radio("검색 반경", SEARCH_RADII, horizontal=True, format_func=lambda r: f"{r}km")
         multi_submit = st.form_submit_button("공통 소장관 찾기", disabled=not origin)
-if event.get("kind") == "multi" or multi_submit:
-    names = event.get("queries", entries.splitlines())
+example = False
+if not st.session_state.get("search_started") and not submitted:
+    example = st.button("『채식주의자』와 『소년이 온다』 함께 찾아보기 · 5km",
+                        key="sample_books", disabled=not origin, use_container_width=True)
+if event.get("kind") == "multi" or multi_submit or example:
+    names = ["채식주의자", "소년이 온다"] if example else event.get("queries", entries.splitlines())
+    if example:
+        multi_radius = NEARBY_RADIUS_KM
     if not origin:
         st.info("먼저 검색 기준 위치를 선택해 주세요.")
     elif multi_search.start(search_manager(id(SearchJobs)), names, origin, multi_radius, include_http):
         st.rerun()
 
-flow = st.empty()
 if submitted and title.strip():
     st.session_state["search_started"] = True
 if not st.session_state.get("search_started"):
-    flow.html(Path(__file__).with_name("search-flow.html"))
-else:
-    flow.empty()
-
-search_hint = st.empty()
-if not st.session_state.get("search_started"):
-    search_hint.caption("전체·서명·저자명 중 검색 조건을 선택할 수 있습니다. 5km 안에서 시작해 10km, 15km까지 넓힐 수 있습니다. 전국 소장 정보는 대출 상태가 표시되지 않을 수 있습니다.")
-else:
-    search_hint.empty()
-
-services = st.empty()
-if not st.session_state.get("search_started"):
-    services.html(f'''
+    st.html(Path(__file__).with_name("search-flow.html"))
+    with st.expander("검색 방식과 데이터 출처"):
+        st.html(f'''
 <section class="bt-services" aria-labelledby="bt-services-title">
-  <h2 id="bt-services-title">서비스 기술과 운영</h2>
+  <h2 id="bt-services-title">검색 기술과 운영 환경</h2>
   <p class="bt-services-intro">검색 화면을 구성하고 도서 정보를 가져오는 구성요소와 배포 환경</p>
   <h3>검색 앱</h3>
   <ul class="bt-service-grid bt-service-grid-tech">
     <li class="bt-service-card"><img src="{service_icon("python.svg")}" alt="" aria-hidden="true"><h4>Python</h4><p class="bt-service-type">프로그래밍 언어</p><p>검색 요청과 결과 처리 로직 작성</p></li>
     <li class="bt-service-card"><img src="{service_icon("streamlit.svg")}" alt="" aria-hidden="true"><h4>Streamlit</h4><p class="bt-service-type">웹 앱 프레임워크</p><p>Python 기반 검색 화면 구성</p></li>
-    <li class="bt-service-card"><img src="{service_icon("http.svg")}" alt="" aria-hidden="true"><h4>Requests</h4><p class="bt-service-type">HTTP 클라이언트 라이브러리</p><p>전국 도서관 HTTP 요청</p></li>
+    <li class="bt-service-card"><img src="{service_icon("http.svg")}" alt="" aria-hidden="true"><h4>Requests</h4><p class="bt-service-type">HTTP 클라이언트 라이브러리</p><p>도서관 검색 요청</p></li>
     <li class="bt-service-card"><img src="{service_icon("html.svg")}" alt="" aria-hidden="true"><h4>ElementTree · Beautiful Soup</h4><p class="bt-service-type">XML·HTML 파서</p><p>전국 검색 결과 처리</p></li>
   </ul>
   <h3>배포와 운영</h3>
@@ -413,8 +421,6 @@ if not st.session_state.get("search_started"):
   <p class="bt-service-legacy">이전 데모 주소: <a href="https://booktoss.bit-habit.com" target="_blank" rel="noopener">booktoss.bit-habit.com</a> · 현재 중단 안내</p>
 </section>
 ''')
-else:
-    services.empty()
 
 new_query = title.strip() if submitted else ""
 new_search_field = search_field if submitted else st.session_state.get("active_search_field", "all")

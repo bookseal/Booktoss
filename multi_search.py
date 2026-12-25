@@ -71,7 +71,9 @@ def render(jobs, origin, radius, book_card):
             st.link_button("오류 제보하기", issue_url(errors))
         only = st.checkbox("모든 책을 대출할 수 있는 곳만 보기", key="multi_available")
         groups = common_branches(results, origin, radius, only)
-        if not groups and finished:
+        if not groups and finished and errors:
+            st.info("응답한 도서관 중에서는 조건에 맞는 곳을 찾지 못했어요. 응답하지 않은 곳에 책이 있을 수 있으니 잠시 후 다시 검색해 주세요.")
+        elif not groups and finished:
             st.info("조건을 충족하는 도서관을 확인하지 못했어요. 반경을 넓히거나 더 짧은 제목으로 검색해 보세요.")
         if groups:
             st.write(f"공통 소장관 {len(groups)}곳")
