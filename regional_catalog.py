@@ -120,9 +120,19 @@ def search(query, target, field):
         response.raise_for_status()
         books = parse(BeautifulSoup(response.content, "html.parser"), target, query, field)
         return CatalogUpdate(target, books, len(books))
-    except (requests.RequestException, CatalogError) as error:
-        reason = str(error) if isinstance(error, CatalogError) else "지역 도서관 연결 실패"
-        return CatalogUpdate(target, [], 0, reason)
+    except CatalogError as error:
+        reason = str(error)
+    except requests.exceptions.ConnectTimeout:
+        reason = "운영 서버에서 도서관 연결 시간 초과"
+    except requests.exceptions.ReadTimeout:
+        reason = "도서관 응답 대기 시간 초과"
+    except requests.exceptions.SSLError:
+        reason = "도서관 보안 연결 실패"
+    except requests.HTTPError as error:
+        reason = f"도서관 서버 응답 HTTP {error.response.status_code}"
+    except requests.RequestException:
+        reason = "도서관 네트워크 연결 실패"
+    return CatalogUpdate(target, [], 0, reason)
 
 
 def portal_label(portal):
