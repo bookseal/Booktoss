@@ -48,3 +48,12 @@ class RegionalTests(unittest.TestCase):
         self.assertEqual(parse("전체 0 개가 검색되었습니다."), [])
         with self.assertRaises(regional.CatalogError):
             parse("점검 중")
+
+    def test_jeonui_excludes_jochiwon_until_15km(self):
+        origin = regional.BRANCHES["세종시 도서관포털"]["MZ"]
+        def codes(radius):
+            return next(t["branch_codes"] for t in regional.nearby_targets(origin, radius, (), False)
+                        if t["portal"] == "세종시 도서관포털")
+        self.assertEqual(codes(5), ("MZ",))
+        self.assertNotIn("MW", codes(10))
+        self.assertIn("MW", codes(15))
