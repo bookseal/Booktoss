@@ -461,13 +461,16 @@ if query and origin and jobs:
         available_only = False if national_only else st.checkbox("대출 가능한 도서만 보기", key="available_only")
         if not searching and any(u.error for u in updates):
             st.warning("응답하지 않은 검색원이 있습니다. 검색을 다시 누르거나 공식 사이트에서 확인해 주세요.")
-            for update in updates:
-                if update.error and "portal" in update.target:
-                    st.link_button(f'{update.target["region"]}에서 직접 검색',
-                                   regional_catalog.search_url(update.target, query, field))
-                elif update.error and update.target["id"] == "guri":
-                    from gyeonggi_catalog import guri_search_link
-                    st.link_button("구리시립도서관에서 직접 검색", guri_search_link(query, field))
+        # Give users a client-side route even while the cloud host is waiting.
+        failed = {u.target.get("portal") for u in updates if u.error}
+        for local in regional_catalog.nearby_targets(origin, radius, (), include_http=True):
+            if local["portal"] in failed or local["portal"] in ("세종시 도서관포털", "김해시"):
+                note = " (HTTP · 검색어 암호화 안 됨)" if local["url"].startswith("http:") else ""
+                st.link_button(f'{local["region"]}에서 직접 검색{note}',
+                               regional_catalog.search_url(local, query, field))
+        if any(u.error and u.target["id"] == "guri" for u in updates):
+            from gyeonggi_catalog import guri_search_link
+            st.link_button("구리시립도서관에서 직접 검색", guri_search_link(query, field))
         counts = f"{received:,}건 수신" if national_catalog.TARGET in targets else f"검색 결과 {total:,}건 중 {received:,}건 수신"
         st.caption(f"{counts} · {radius}km 이내 {len(books):,}건 · {origin_label}에서 가까운 순")
         if available_only and any(b["catalog_source"] == "kolisnet" for b in books):
