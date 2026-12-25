@@ -1,6 +1,7 @@
 """Official urban and metropolitan rail station coordinates."""
 
 import json
+import re
 from pathlib import Path
 
 DATA = json.loads(Path(__file__).with_name("station_directory.json").read_text(encoding="utf-8"))
@@ -36,7 +37,9 @@ def build_origins(libraries):
     by_area = {area: sorted(labels) for area, labels in STATIONS_BY_REGION.items()}
     for branch in libraries:
         area = branch["area"]
-        label = f'{branch["district"]} · {branch["name"]} (도서관 기준)'
+        town = re.search(r"(?:^|\s)([가-힣]{1,8}[읍면])(?=\s)", branch["address"])
+        district = branch["district"] + (" " + town[1] if town else "")
+        label = f'{district} · {branch["name"]} (도서관 기준)'
         if label in points:
             label = f'{branch["name"]} ({branch["address"]})'
         if label not in points:

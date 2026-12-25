@@ -7,10 +7,15 @@ from station_directory import STATIONS
 
 
 def source_keys(targets):
-    return [
-        key for target in targets
-        for key in (target["codes"].split(",") if "codes" in target else [target["id"]])
-    ]
+    keys = []
+    for target in targets:
+        if "branch_codes" in target:
+            keys.extend((target["portal"], code) for code in target["branch_codes"])
+        elif "codes" in target:
+            keys.extend((target["provider"], code) for code in target["codes"].split(","))
+        else:
+            keys.append(target["id"])
+    return keys
 
 
 class RadiusTest(unittest.TestCase):
