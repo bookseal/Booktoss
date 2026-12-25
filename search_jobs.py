@@ -14,6 +14,8 @@ import gyeonggi_catalog
 import gyeonggi_education
 import daejeon_catalog
 import busan_catalog
+import national_catalog
+import daegu_catalog
 from library_directory import find_library, distance_km, nearby_regions, NEARBY_RADIUS_KM
 
 SEOUL_TARGETS = tuple(seoul_catalog.TARGETS)
@@ -48,6 +50,17 @@ def targets_for_origin(origin, radius=NEARBY_RADIUS_KM, previous=()):
             distance = distance_km(branch, origin)
             if distance is not None and distance <= radius:
                 selected.append(target)
+    # Each Daegu request contains only new branches. The union catalog returns
+    # national holdings once, then the UI filters the same records by radius.
+    excluded = {code for t in previous if t.get("provider") == "daegu" for code in t["codes"].split(",")}
+    codes = ",".join(code for code, row in daegu_catalog.BY_CODE.items()
+                     if code not in excluded and distance_km(row, origin) <= radius)
+    if codes:
+        selected.append(dict(daegu_catalog.TARGET, id="daegu:" + codes, codes=codes))
+    if national_catalog.TARGET["id"] not in seen and any(
+        distance_km(row, origin) <= radius for row in national_catalog.nearby_branches(origin, radius)
+    ):
+        selected.append(national_catalog.TARGET)
     order = {region: index for index, region in enumerate(regions)}
     return tuple(sorted(selected, key=lambda target: order.get(target["region"], len(order))))
 
@@ -60,6 +73,7 @@ class SearchJob:
     lock: Lock = field(default_factory=Lock)
     updates: list = field(default_factory=list)
     active_targets: set = field(default_factory=set)
+    preview: object | None = None
     started: float | None = None
     first_result: float | None = None
     finished: float | None = None
@@ -67,16 +81,25 @@ class SearchJob:
 
     def snapshot(self):
         with self.lock:
-            return list(self.updates), self.started, self.first_result, self.finished, self.checked_at, set(self.active_targets)
+            return self.updates + ([self.preview] if self.preview else []), self.started, self.first_result, self.finished, self.checked_at, set(self.active_targets)
 
     def start_targets(self, targets):
         with self.lock:
             self.active_targets.update(target["id"] for target in targets)
 
+    def preview_national(self, books):
+        with self.lock:
+            if books and self.first_result is None:
+                self.first_result = monotonic()
+            self.preview = seoul_catalog.CatalogUpdate(national_catalog.TARGET, books, len(books))
+
     def add(self, update):
         for book in update.books:
-            book["branch"] = find_library(book["region"], book["library"])
+            if "branch" not in book:
+                book["branch"] = find_library(book["region"], book["library"])
         with self.lock:
+            if update.target.get("provider") == "national":
+                self.preview = None
             self.active_targets.discard(update.target["id"])
             self.updates.append(update)
             if update.books and self.first_result is None:
@@ -87,16 +110,20 @@ def run_job(job):
     with job.lock:
         job.started = monotonic()
     seoul_targets = [target for target in job.targets if target.get("provider", "seoul") == "seoul"]
-    city_targets = [target for target in job.targets if target.get("provider") == "city"]
+    city_targets = [target for target in job.targets if target.get("provider") in ("city", "daegu")]
     education_targets = [target for target in job.targets if target.get("provider") == "education"]
 
     def search_seoul():
         for update in seoul_catalog.search_all(job.query, seoul_targets, on_batch=job.start_targets, search_field=job.search_field):
             job.add(update)
 
+    def search_national():
+        job.start_targets([national_catalog.TARGET])
+        job.add(national_catalog.search(job.query, job.search_field, job.preview_national))
+
     def search_city(target):
         job.start_targets([target])
-        catalog = {"대전광역시": daejeon_catalog, "부산광역시": busan_catalog}.get(target["region"], gyeonggi_catalog)
+        catalog = {"대구광역시": daegu_catalog, "대전광역시": daejeon_catalog, "부산광역시": busan_catalog}.get(target["region"], gyeonggi_catalog)
         job.add(catalog.search_city(job.query, target, job.search_field))
 
     def search_education():
@@ -108,6 +135,8 @@ def run_job(job):
     try:
         with ThreadPoolExecutor(max_workers=4) as pool:
             futures = [pool.submit(search_city, target) for target in city_targets]
+            if national_catalog.TARGET in job.targets:
+                futures.append(pool.submit(search_national))
             if seoul_targets:
                 futures.append(pool.submit(search_seoul))
             if education_targets:
@@ -152,7 +181,7 @@ class SearchJobs:
         with self.lock:
             now = monotonic()
             for key, job in list(self.jobs.items()):
-                if job.finished is not None and now - job.finished >= 60:
+                if job.finished is not None and (now - job.finished >= 60 or any(u.error for u in job.updates)):
                     self.jobs.pop(key)
             if cache_key in self.jobs:
                 self.jobs.move_to_end(cache_key)
