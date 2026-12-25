@@ -7,6 +7,8 @@ from pathlib import Path
 import re
 
 DATA = json.loads(Path(__file__).with_name("seoul_library_directory.json").read_text(encoding="utf-8"))
+BUSAN_LIBRARIES = json.loads(Path(__file__).with_name("busan_libraries.json").read_text(encoding="utf-8"))
+DATA["libraries"].extend(BUSAN_LIBRARIES)
 STATION = DATA["station"]
 NEARBY_RADIUS_KM = 5
 ALIASES = {
