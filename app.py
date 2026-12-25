@@ -14,6 +14,7 @@ from seoul_catalog import SOURCE_URL
 from search_jobs import SEARCH_RADII, GYEONGGI_REGIONS, SEARCH_FIELDS, SearchJobs, targets_for_origin
 from library_directory import NEARBY_RADIUS_KM, distance_km
 import national_catalog
+import regional_catalog
 from station_directory import (
     STATIONS, DEFAULT_STATION_LABEL, STATION_REGIONS, DEFAULT_STATION_REGION, build_origins,
 )
@@ -278,7 +279,7 @@ if st.session_state["station_choice"] not in station_options:
     st.session_state["station_choice"] = None
 with station_column:
     st.selectbox("기준 역 또는 도서관", options=station_options, index=None,
-                 key="station_choice", placeholder="역 이름, 시군구 또는 도서관 검색", on_change=choose_station)
+                 key="station_choice", placeholder="역, 시군구, 읍면 또는 도서관 검색", on_change=choose_station)
 
 current_location = st.session_state.get("current_location")
 station = ORIGINS.get(st.session_state["station_choice"])
@@ -311,7 +312,12 @@ if not origin:
     scope_note.caption(f"지역: {st.session_state['station_region']} · 역이나 도서관을 선택해 주세요.")
     st.session_state.pop("radius_jobs", None)
 
+near_gimhae = origin and any(distance_km(r, origin) <= SEARCH_RADII[-1]
+                              for r in regional_catalog.BRANCHES["김해시"].values())
 with st.form("catalog-search", border=False):
+    include_http = bool(near_gimhae and st.checkbox(
+        "김해시 통합검색 포함 (검색어와 도서관 코드가 암호화되지 않은 HTTP로 전송됩니다)",
+        key="gimhae_opt_in"))
     field_column, input_column, button_column = st.columns([1.5, 5.5, 1.4], vertical_alignment="bottom")
     with field_column:
         search_field = st.selectbox("검색 조건", options=list(SEARCH_FIELDS), format_func=SEARCH_FIELDS.get,
@@ -373,7 +379,8 @@ if not new_query and location_changed:
     new_search_field = st.session_state.get("active_search_field", "all")
 
 def request_band(query, field, radius, previous):
-    extra = targets_for_origin(origin, radius, previous)
+    allow_http = st.session_state.get("search_http", False) if previous else include_http
+    extra = targets_for_origin(origin, radius, previous, include_http=allow_http)
     if not extra:
         return True, None
     job = search_manager(id(SearchJobs)).get_or_start(query, extra, field)
@@ -385,6 +392,7 @@ def request_band(query, field, radius, previous):
 if new_query and origin:
     accepted, job = request_band(new_query, new_search_field, NEARBY_RADIUS_KM, ())
     if accepted:
+        st.session_state["search_http"] = include_http
         st.session_state["active_query"] = new_query
         st.session_state["active_search_field"] = new_search_field
         st.session_state["radius_jobs"] = {NEARBY_RADIUS_KM: job}
@@ -397,12 +405,21 @@ jobs = st.session_state.get("radius_jobs", {})
 radius = max(jobs, default=NEARBY_RADIUS_KM)
 targets = tuple(target for batch in jobs.values() if batch for target in batch.targets)
 if origin:
-    scope_targets = targets if jobs else targets_for_origin(origin)
+    scope_targets = targets if jobs else targets_for_origin(origin, include_http=include_http)
     regions = tuple(dict.fromkeys(target["region"] for target in scope_targets))
     region_text = " · ".join(regions) or "연결된 도서관 없음"
     scope_note.caption(f"기준 위치: {origin_label} · 직선 {radius}km 이내 검색: {region_text}")
 
 query = st.session_state.get("active_query")
+if origin:
+    portals = regional_catalog.nearby_portals(origin, radius)
+    if portals:
+        with st.expander("지역 통합도서관에서 직접 찾기"):
+            st.caption("주변 도서관이 속한 지역의 공식 사이트입니다. 각 사이트의 검색 범위는 다를 수 있습니다.")
+            st.html("<br>".join(
+                f'<a href="{escape(p["url"])}" target="_blank" rel="noopener">{escape(regional_catalog.portal_label(p))}</a>'
+                for p in portals))
+
 if query and origin and jobs:
     job = jobs[radius]
     was_running = job is not None and job.snapshot()[3] is None
@@ -438,10 +455,16 @@ if query and origin and jobs:
             st.caption(f"{radius}km 검색 종료 · 기존 검색 결과에서 거리를 다시 확인했습니다.")
         if national_catalog.TARGET in targets:
             st.caption("국가자료종합목록은 검색 상위 3개 작품에서 최대 6개 판본의 소장관을 확인합니다. 대출 가능 여부는 각 도서관에서 확인해 주세요.")
+        if any("portal" in t for t in targets):
+            st.caption("지역 통합검색은 검색원마다 첫 페이지를 확인합니다. 인제군·세종·울산 동구의 전체 검색은 서명을 기준으로 합니다.")
         national_only = targets == (national_catalog.TARGET,)
         available_only = False if national_only else st.checkbox("대출 가능한 도서만 보기", key="available_only")
         if not searching and any(u.error for u in updates):
-            st.warning("응답하지 않은 검색원이 있습니다. 검색을 다시 누르거나 아래 공식 사이트에서 확인해 주세요.")
+            st.warning("응답하지 않은 검색원이 있습니다. 검색을 다시 누르거나 공식 사이트에서 확인해 주세요.")
+            for update in updates:
+                if update.error and "portal" in update.target:
+                    st.link_button(f'{update.target["region"]}에서 직접 검색',
+                                   regional_catalog.search_url(update.target, query, field))
         counts = f"{received:,}건 수신" if national_catalog.TARGET in targets else f"검색 결과 {total:,}건 중 {received:,}건 수신"
         st.caption(f"{counts} · {radius}km 이내 {len(books):,}건 · {origin_label}에서 가까운 순")
         if available_only and any(b["catalog_source"] == "kolisnet" for b in books):

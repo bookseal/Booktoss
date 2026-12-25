@@ -15,6 +15,7 @@ import gyeonggi_education
 import daejeon_catalog
 import busan_catalog
 import national_catalog
+import regional_catalog
 import daegu_catalog
 from library_directory import find_library, distance_km, nearby_regions, NEARBY_RADIUS_KM
 
@@ -27,7 +28,7 @@ SEARCH_FIELDS = {"all": "전체", "title": "서명", "author": "저자명"}
 SEARCH_RADII = (NEARBY_RADIUS_KM, 10, 15)
 
 
-def targets_for_origin(origin, radius=NEARBY_RADIUS_KM, previous=()):
+def targets_for_origin(origin, radius=NEARBY_RADIUS_KM, previous=(), include_http=False):
     """Reuse regional responses and request only new targets when expanding."""
     regions = nearby_regions(origin, REGIONS, radius)
     seen = {target["id"] for target in previous}
@@ -61,6 +62,7 @@ def targets_for_origin(origin, radius=NEARBY_RADIUS_KM, previous=()):
         distance_km(row, origin) <= radius for row in national_catalog.nearby_branches(origin, radius)
     ):
         selected.append(national_catalog.TARGET)
+    selected.extend(regional_catalog.nearby_targets(origin, radius, previous, include_http))
     order = {region: index for index, region in enumerate(regions)}
     return tuple(sorted(selected, key=lambda target: order.get(target["region"], len(order))))
 
@@ -121,6 +123,10 @@ def run_job(job):
         job.start_targets([national_catalog.TARGET])
         job.add(national_catalog.search(job.query, job.search_field, job.preview_national))
 
+    def search_regional(target):
+        job.start_targets([target])
+        job.add(regional_catalog.search(job.query, target, job.search_field))
+
     def search_city(target):
         job.start_targets([target])
         catalog = {"대구광역시": daegu_catalog, "대전광역시": daejeon_catalog, "부산광역시": busan_catalog}.get(target["region"], gyeonggi_catalog)
@@ -135,6 +141,8 @@ def run_job(job):
     try:
         with ThreadPoolExecutor(max_workers=4) as pool:
             futures = [pool.submit(search_city, target) for target in city_targets]
+            futures.extend(pool.submit(search_regional, target) for target in job.targets
+                           if target.get("provider") == "regional")
             if national_catalog.TARGET in job.targets:
                 futures.append(pool.submit(search_national))
             if seoul_targets:
