@@ -13,6 +13,7 @@ import streamlit as st
 from seoul_catalog import SOURCE_URL
 from search_jobs import SEARCH_RADII, GYEONGGI_REGIONS, SEARCH_FIELDS, SearchJobs, targets_for_origin
 from library_directory import NEARBY_RADIUS_KM, distance_km
+from naver_map import branch_map
 import national_catalog
 from station_directory import (
     STATIONS, DEFAULT_STATION_LABEL, STATION_REGIONS, DEFAULT_STATION_REGION, build_origins,
@@ -183,6 +184,7 @@ def render_band(books, lower, upper, available_only, searching):
     limit = limits.get(upper, RESULT_PAGE_SIZE)
     st.markdown(f"**{label}** · {len(shown):,}건")
     if shown:
+        branch_map(shown[:limit], f"naver-map-{upper}")
         st.html(f'<section class="bt-results" aria-label="{label} 도서 목록">' + "".join(
             book_card(book, book["region"]) for book in shown[:limit]
         ) + "</section>")
