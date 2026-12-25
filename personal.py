@@ -13,7 +13,7 @@ _shelf = st.components.v2.component(
     "booktoss_personal",
     html="""
     <details>
-      <summary>내 서재 · 즐겨찾기 및 최근 검색</summary>
+      <summary>내 서재 · 즐겨찾기</summary>
       <div id="shelf"></div>
       <p id="notice" role="status"></p>
     </details>

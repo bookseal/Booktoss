@@ -17,10 +17,11 @@ import national_catalog
 import regional_catalog
 import multi_search
 import search_health
+import search_bar
 from personal import render_personal
 from results_view import loan_class, publication_year, map_links, render_band_content, deduplicate
 import visit_info
-from origin_filter import group_options, initial
+from origin_filter import group_options
 from station_directory import (
     STATIONS, DEFAULT_STATION_LABEL, STATION_REGIONS, DEFAULT_STATION_REGION, build_origins,
 )
@@ -230,91 +231,91 @@ if "active_jobs" in st.session_state:
         st.session_state.pop(key, None)
 
 
-def choose_station():
-    st.session_state.pop("current_location", None)
+def set_origin(label=None, position=None):
+    st.session_state.update(station_choice=label, current_location=position, origin_changed=True)
     st.session_state.pop("location_error", None)
-    st.session_state["origin_changed"] = True
+    st.rerun()
 
 
-def choose_initial():
-    st.session_state["station_choice"] = None
-    choose_station()
+def use_gps(key):
+    button_label = "다시 시도" if st.session_state.get("location_error") else "현재 위치 사용"
+    result = location_button(key=key, data=button_label, on_location_change=lambda: None).location
+    if result:
+        position = read_position(result)
+        if position:
+            position["checked_at"] = datetime.now(KST).strftime("%m/%d %H:%M:%S")
+            set_origin(position=position)
+        st.session_state["location_error"] = location_error_message(result)
+        st.rerun()
 
 
-def choose_region():
-    if st.session_state["station_region"] is None:
-        st.session_state["station_region"] = DEFAULT_STATION_REGION
-    st.session_state["station_initial"] = None
-    choose_initial()
+@st.dialog("검색 위치 선택")
+def pick_origin():
+    use_gps("pick_gps")
+    label = st.session_state.get("station_choice")
+    regions = list(ORIGINS_BY_REGION)
+    selected = STATION_REGIONS.get(label) or ORIGINS.get(label, {}).get("area", DEFAULT_STATION_REGION)
+    region = st.selectbox("지역", regions, index=regions.index(selected), key="pick_region")
+    if not region:
+        return
+    labels = ORIGINS_BY_REGION[region]
+    groups = group_options(labels, ORIGINS)
+    letter = st.pills("역·도서관 이름의 첫 글자", [*groups, "전체"], key=f"pick_initial_{region}")
+    options = labels if letter == "전체" else groups.get(letter, [])
+    choice = st.selectbox("기준 역 또는 도서관", options, index=None, disabled=not options,
+                          key=f"pick_station_{region}_{letter}",
+                          placeholder="역, 시군구, 읍면 또는 도서관 검색" if options else "먼저 첫 글자나 전체를 선택하세요")
+    if choice:
+        set_origin(label=choice)
+    st.caption("시군구나 읍면으로 찾으려면 전체를 선택하세요.")
+
+
+def advance_bar():
+    st.session_state["bar_revision"] = st.session_state.get("bar_revision", 0) + 1
 
 
 location_changed = st.session_state.pop("origin_changed", False)
-if "station_choice" not in st.session_state or (st.session_state["station_choice"] not in ORIGINS and st.session_state["station_choice"] is not None):
-    st.session_state["station_choice"] = None if st.session_state.get("current_location") else DEFAULT_STATION_LABEL
-if not st.session_state.get("current_location") and st.session_state.get("station_region") not in ORIGINS_BY_REGION:
-    st.session_state["station_region"] = STATION_REGIONS.get(st.session_state["station_choice"], DEFAULT_STATION_REGION)
-with st.sidebar:
-    event = render_personal(ORIGINS, st.session_state["station_choice"], st.session_state.get("current_location"),
-                            st.session_state.get("active_query"), st.session_state.get("active_search_field", "all")) or {}
-if event.get("kind") in ("origin", "gps"):
-    label = event.get("label")
-    row = ORIGINS.get(label)
-    st.session_state["station_choice"] = label
-    st.session_state["station_region"] = (STATION_REGIONS.get(label) or row["area"]) if row else None
-    st.session_state["station_initial"] = initial(row["name"]) if row else None
-    st.session_state["current_location"] = event.get("position")
-    st.session_state.pop("location_error", None)
-    st.session_state["origin_changed"] = True
-    st.rerun()
-if event.get("kind") == "search":
-    st.session_state["book_input"] = event["query"]
-    st.session_state["search_field"] = event["field"]
+if not st.session_state.get("current_location") and st.session_state.get("station_choice") not in ORIGINS:
+    st.session_state["station_choice"] = DEFAULT_STATION_LABEL
 if location_changed:
-    st.session_state.pop("multi_jobs", None)
-with st.sidebar:
-    st.subheader("검색 위치")
-    location_column, region_column = st.container(), st.container()
-    with location_column:
-        button_label = "📍 다시 시도" if st.session_state.get("location_error") else "📍 현재 위치 사용"
-        location_event = location_button(key="location_button", data=button_label, on_location_change=lambda: None).location
-    if location_event:
-        position = read_position(location_event)
-        if position is not None:
-            position["checked_at"] = datetime.now(KST).strftime("%m/%d %H:%M:%S")
-            st.session_state["current_location"] = position
-            st.session_state["station_region"] = None
-            st.session_state["station_initial"] = None
-            st.session_state["station_choice"] = None
-            st.session_state.pop("location_error", None)
-            st.session_state["origin_changed"] = True
-        else:
-            st.session_state["location_error"] = location_error_message(location_event)
-        st.rerun()
-    with region_column:
-        st.selectbox("지역", options=list(ORIGINS_BY_REGION), index=None,
-                     key="station_region", placeholder="지역 선택", on_change=choose_region)
-    region_labels = ORIGINS_BY_REGION.get(st.session_state["station_region"], [])
-    groups = group_options(region_labels, ORIGINS)
-    if "station_initial" not in st.session_state:
-        selected = ORIGINS.get(st.session_state["station_choice"])
-        st.session_state["station_initial"] = initial(selected["name"]) if selected else None
-    letter = st.pills("역·도서관 이름의 첫 글자", [*groups, "전체"], key="station_initial",
-                      on_change=choose_initial, disabled=not groups)
-    station_options = region_labels if letter == "전체" else groups.get(letter, [])
-    if st.session_state["station_choice"] not in station_options:
-        st.session_state["station_choice"] = None
-    st.selectbox("기준 역 또는 도서관", options=station_options, index=None, key="station_choice",
-                 disabled=not station_options, on_change=choose_station,
-                 placeholder="역, 시군구, 읍면 또는 도서관 검색" if station_options else "먼저 첫 글자나 전체를 선택하세요")
+    previous_multi = st.session_state.pop("multi_jobs", None)
+    if previous_multi:
+        st.session_state["multi_draft"] = dict(queries=[job.query for job in previous_multi[0]],
+                                                radius=previous_multi[1], open=True)
+        st.session_state.pop("search_started", None)
+        advance_bar()
+    st.session_state.pop("radius_jobs", None)
+    st.session_state.pop("gimhae_opt_in", None)
 
 current_location = st.session_state.get("current_location")
 station = ORIGINS.get(st.session_state["station_choice"])
 origin = current_location or station
 
 error = st.session_state.get("location_error")
+origin_label = ("이전에 확인한 위치" if error else current_location.get("saved_name", "현재 위치")) if current_location else (
+    f'{station["district"]} {station["name"]}' if "district" in station else station["name"])
+with st.sidebar:
+    st.subheader("검색 위치")
+    use_gps("location_button")
+    if st.button(origin_label + "  ▾", key="sidebar_place", use_container_width=True):
+        pick_origin()
+    scope_note = st.empty()
+    event = render_personal(ORIGINS, st.session_state["station_choice"], current_location,
+                            st.session_state.get("active_query"), st.session_state.get("active_search_field", "all")) or {}
+if event.get("kind") in ("origin", "gps"):
+    set_origin(event.get("label"), event.get("position"))
+action = search_bar.render(origin_label)
+if action.get("kind") == "place":
+    pick_origin()
+elif action.get("kind") == "home":
+    for key in ("radius_jobs", "active_query", "active_search_field", "multi_jobs", "multi_draft", "search_started"):
+        st.session_state.pop(key, None)
+    advance_bar()
+    st.rerun()
+elif action:
+    event = action
 if error:
-    fallback = "이전에 확인한 위치" if current_location else station["name"] if station else None
-    st.warning(error + (f" 검색 기준은 {fallback}입니다." if fallback else " 역이나 도서관을 선택해 주세요."))
+    st.warning(f"{error} 검색 기준은 {origin_label}입니다.")
 if current_location:
     origin_label = "이전에 확인한 위치" if error else current_location.get("saved_name", "현재 위치")
     nearest = min(STATIONS.values(), key=lambda item: distance_km(item, origin))
@@ -331,40 +332,12 @@ if current_location:
                 f"\n{precision} · {origin.get('checked_at', '')} 확인 (한국 시간) · [지도에서 확인]({map_url})")
     if accuracy and accuracy >= 1000:
         st.warning("위치 오차가 커서 주변 도서관이 실제와 다를 수 있어요. 가까운 역을 선택해 보세요.")
-elif station:
-    origin_label = f'{station["district"]} {station["name"]}' if "district" in station else station["name"]
-scope_note = st.sidebar.empty()
-if not origin:
-    if letter:
-        scope_note.caption(f"{st.session_state['station_region']} · {letter} · 역과 도서관 {len(station_options):,}곳")
-    else:
-        scope_note.caption("예시 · 기린도서관은 ㄱ, 수서역은 ㅅ을 선택하세요. 시군구·읍면으로 찾으려면 전체를 선택하세요.")
-    st.session_state.pop("radius_jobs", None)
-
 near_gimhae = origin and any(distance_km(r, origin) <= SEARCH_RADII[-1]
                               for r in regional_catalog.BRANCHES["김해시"].values())
-with st.container(key="topbar"):
-    st.html('<header class="bt-compact"><h1>BookToss</h1></header>')
-    with st.form("catalog-search", border=False):
-        include_http = bool(near_gimhae and st.checkbox(
-            "김해시 통합검색 포함 (검색어와 도서관 코드가 암호화되지 않은 HTTP로 전송됩니다)",
-            key="gimhae_opt_in"))
-        field_column, input_column, button_column = st.columns([1.5, 5.5, 1.4], vertical_alignment="bottom")
-        with field_column:
-            search_field = st.selectbox("검색 조건", options=list(SEARCH_FIELDS), format_func=SEARCH_FIELDS.get,
-                                        label_visibility="collapsed", key="search_field", placeholder="검색 조건")
-        with input_column:
-            title = st.text_input("책 검색", key="book_input", placeholder="검색어를 입력하세요", max_chars=160, label_visibility="collapsed")
-        with button_column:
-            submitted = st.form_submit_button("검색", type="primary", use_container_width=True, disabled=origin is None)
-
-submitted = submitted or event.get("kind") == "search"
-with st.expander("여러 책을 함께 소장한 도서관 찾기"):
-    with st.form("multi_search", border=False):
-        entries = st.text_area("책 제목을 한 줄에 하나씩 입력하세요", placeholder="채식주의자\n소년이 온다",
-                               max_chars=482, height=100, help="서로 다른 제목을 2~3개 입력하세요.")
-        multi_radius = st.radio("검색 반경", SEARCH_RADII, horizontal=True, format_func=lambda r: f"{r}km")
-        multi_submit = st.form_submit_button("공통 소장관 찾기", disabled=not origin)
+include_http = bool(near_gimhae and st.checkbox(
+    "김해시 통합검색 포함 (검색어와 도서관 코드가 암호화되지 않은 HTTP로 전송됩니다)",
+    key="gimhae_opt_in"))
+submitted = event.get("kind") == "search"
 example = False
 if not st.session_state.get("search_started") and not submitted:
     st.html("""
@@ -384,20 +357,18 @@ if not st.session_state.get("search_started") and not submitted:
 """)
     example = st.button("『채식주의자』와 『소년이 온다』 함께 찾아보기 · 5km",
                         key="sample_books", disabled=not origin, use_container_width=True)
-if event.get("kind") == "multi" or multi_submit or example:
-    names = ["채식주의자", "소년이 온다"] if example else event.get("queries", entries.splitlines())
-    if example:
-        multi_radius = NEARBY_RADIUS_KM
-    if not origin:
-        st.info("먼저 검색 기준 위치를 선택해 주세요.")
-    elif multi_search.start(search_manager(id(SearchJobs)), names, origin, multi_radius, include_http):
+if event.get("kind") == "multi" or example:
+    names = ["채식주의자", "소년이 온다"] if example else event["queries"]
+    multi_radius = event.get("radius", NEARBY_RADIUS_KM)
+    if multi_search.start(search_manager(id(SearchJobs)), names, origin, multi_radius, include_http):
+        st.session_state["multi_draft"] = dict(queries=names, radius=multi_radius, open=False)
+        advance_bar()
         st.rerun()
 
-if submitted and title.strip():
-    st.session_state["search_started"] = True
-if not st.session_state.get("search_started"):
-    st.html(Path(__file__).with_name("search-flow.html"))
-    with st.sidebar.expander("검색 방식과 데이터 출처"):
+with st.sidebar:
+    with st.expander("이용 안내"):
+        st.html(Path(__file__).with_name("search-flow.html"))
+    with st.expander("검색 방식과 데이터 출처"):
         st.html(f'''
 <section class="bt-services" aria-labelledby="bt-services-title">
   <h2 id="bt-services-title">검색 기술과 운영 환경</h2>
@@ -423,8 +394,8 @@ if not st.session_state.get("search_started"):
 </section>
 ''')
 
-new_query = title.strip() if submitted else ""
-new_search_field = search_field if submitted else st.session_state.get("active_search_field", "all")
+new_query = event["query"] if submitted else ""
+new_search_field = event["field"] if submitted else st.session_state.get("active_search_field", "all")
 if submitted and not new_query:
     st.warning("제목, 저자 또는 ISBN을 입력해 주세요.")
 if not new_query and location_changed:
@@ -453,9 +424,13 @@ if new_query and origin:
         st.session_state["available_only"] = not (job and national_catalog.TARGET in job.targets)
         st.session_state["band_limits"] = {}
         if submitted:
+            st.session_state["search_started"] = True
+            st.session_state.pop("multi_draft", None)
+            advance_bar()
             st.rerun()
     elif location_changed:
-        st.session_state.pop("radius_jobs", None)
+        st.session_state.pop("active_query", None)
+        st.session_state.pop("search_started", None)
 
 jobs = st.session_state.get("radius_jobs", {})
 multi = st.session_state.get("multi_jobs")

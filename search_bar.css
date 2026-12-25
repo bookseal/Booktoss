@@ -1,0 +1,32 @@
+* { box-sizing:border-box }
+header { container-type:inline-size; color:#184735; }
+button, input, select, textarea { font:inherit; color:inherit; border:none; background:none; min-width:0; }
+button,select { cursor:pointer; min-height:44px; }
+button { display:flex; align-items:center; justify-content:center; gap:6px; font-weight:650; padding:0 10px; border-radius:12px; }
+button:hover { background:#edf4eb; }
+button:focus-visible,select:focus-visible,textarea:focus-visible { outline: 2px solid #267958; outline-offset:-3px; }
+.row { display:grid; align-items:center; gap:12px; grid-template-columns:auto minmax(0,1fr) auto auto; }
+#home { font-weight:850; font-size:1.35rem; letter-spacing:-.055em; padding:0; }
+#single { display:flex; align-items:center; border:1.5px solid #86a993; border-radius:14px; background:#fafcf9; }
+#single:focus-within { border-color:#226747; box-shadow:0 0 0 2px #c8e2d0; }
+#single select { padding:0 5px 0 12px; font-size:.9rem; }
+input { flex:1; border-left:1px solid #d2ded4; padding-left:12px; margin-left:8px; min-height:26px; outline:0; }
+input::placeholder { color:#637569; }
+#single button { min-width:44px; }
+#place { max-width:175px; padding:0 4px; font-size:.9rem; }
+#place span { text-overflow:ellipsis; white-space:nowrap; overflow:hidden; }
+svg { flex:none }
+#many { border:1px solid #c9dacc; white-space:nowrap; font-size:.93rem; }
+#many[aria-expanded=true],#multi button { background:#205b43;color:white; }
+#multi { padding:14px 2px 4px; font-size:.93rem; max-height:50dvh; overflow:auto; }
+textarea { border:1px solid #95ac9c; width:100%; padding:8px; border-radius:10px; resize:vertical; margin:8px 0; }
+.controls { display:flex; align-items:center; justify-content:space-between; }
+@container (max-width:700px) {
+ .row { grid-template-columns: minmax(0,1fr) auto; gap:6px; }
+ #home { grid-area:1/1; justify-self:start; font-size:1.18rem; }
+ #place { grid-area:1/1/2/3; justify-self:end; max-width:48%; }
+ #single { grid-area:2/1; }
+ #many { grid-area:2/2; }
+ #single select { padding:0 1px 0 6px; }
+ input { padding-left:6px; margin-left:4px; }
+}
