@@ -28,6 +28,21 @@ def common_branches(results, origin, radius, available_only):
     return sorted(groups, key=lambda group: next(iter(group.values()))[0]["distance_km"])
 
 
+def loan_summary(group):
+    statuses = [{loan_class(copy["status"]) for copy in copies} for copies in group.values()]
+    available = sum("available" in row for row in statuses)
+    if available == len(group):
+        return f"{available}권 모두 대출 가능"
+    unknown = sum("available" not in row and "unknown" in row for row in statuses)
+    missing = len(group) - available - unknown
+    parts = [f"{available}/{len(group)}권 대출 가능"]
+    if missing:
+        parts.append(f"{missing}권 대출 불가")
+    if unknown:
+        parts.append(f"{unknown}권 미확인")
+    return " · ".join(parts)
+
+
 def start(manager, titles, origin, radius, http):
     titles = tuple(t.strip() for t in titles if t.strip())
     if (len(titles) not in (2, 3) or any(len(t) > 160 for t in titles)
@@ -56,22 +71,28 @@ def render(jobs, origin, radius, book_card):
     def compare():
         st.subheader(f"함께 소장한 도서관 · {radius}km 이내")
         st.caption("검색원에 부담을 주지 않도록 한 권씩 조회합니다. 제목에 입력한 글자가 포함된 자료를 비교하므로 저자와 판본도 확인하세요.")
-        results, errors, finished = {}, [], True
+        results, errors, finished, details = {}, [], True, []
         for job in jobs:
             updates, started, _, end, *_ = job.snapshot()
             results[job.query] = [b for u in updates for b in u.books]
             errors.extend(u for u in updates if u.error)
             finished &= end is not None
             status = "완료" if end else "검색 중" if started else "대기"
-            st.text(f"{job.query} · {status} · {len(results[job.query]):,}건 수신")
+            details.append(f"{job.query} · {status} · {len(results[job.query]):,}건 수신")
         if running and finished:
             st.rerun()
+        done = sum(job.snapshot()[3] is not None for job in jobs)
+        with st.expander(f"{'검색 종료' if finished else '검색 중'} · {done}/{len(jobs)}권 · 책별 진행 상황"):
+            for detail in details:
+                st.text(detail)
         if errors:
             st.warning("일부 검색원에서 응답을 받지 못했습니다. 확인한 소장처만 비교합니다.")
             st.link_button("오류 제보하기", issue_url(errors))
         only = st.checkbox("모든 책을 대출할 수 있는 곳만 보기", key="multi_available")
         groups = common_branches(results, origin, radius, only)
-        if not groups and finished and errors:
+        if only and not groups and finished and common_branches(results, origin, radius, False):
+            st.info("함께 소장한 도서관은 있지만 모든 책의 대출 가능 여부가 확인된 곳은 없어요. 필터를 해제해 보세요.")
+        elif not groups and finished and errors:
             st.info("응답한 도서관 중에서는 조건에 맞는 곳을 찾지 못했어요. 응답하지 않은 곳에 책이 있을 수 있으니 잠시 후 다시 검색해 주세요.")
         elif not groups and finished:
             st.info("조건을 충족하는 도서관을 확인하지 못했어요. 반경을 넓히거나 더 짧은 제목으로 검색해 보세요.")
@@ -79,7 +100,7 @@ def render(jobs, origin, radius, book_card):
             st.write(f"공통 소장관 {len(groups)}곳")
         for group in groups:
             first = next(iter(group.values()))[0]
-            with st.expander(f'{first["branch"]["name"]} · {first["distance_km"]:.1f}km'):
+            with st.expander(f'{first["branch"]["name"]} · {first["distance_km"]:.1f}km · {loan_summary(group)}'):
                 for title, copies in group.items():
                     copies.sort(key=lambda b: loan_class(b["status"]) != "available")
                     st.text(f"{title} · {len(copies)}건 중 대표 자료")
