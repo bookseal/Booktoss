@@ -468,6 +468,9 @@ if query and origin and jobs:
                 note = " (HTTP · 검색어 암호화 안 됨)" if local["url"].startswith("http:") else ""
                 st.link_button(f'{local["region"]}에서 직접 검색{note}',
                                regional_catalog.search_url(local, query, field))
+        if any(u.error and u.target["id"] == "guri" for u in updates):
+            from gyeonggi_catalog import guri_search_link
+            st.link_button("구리시립도서관에서 직접 검색", guri_search_link(query, field))
         counts = f"{received:,}건 수신" if national_catalog.TARGET in targets else f"검색 결과 {total:,}건 중 {received:,}건 수신"
         st.caption(f"{counts} · {radius}km 이내 {len(books):,}건 · {origin_label}에서 가까운 순")
         if available_only and any(b["catalog_source"] == "kolisnet" for b in books):
