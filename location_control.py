@@ -1,5 +1,7 @@
 """Browser location request, initiated only by a user click."""
 
+from pathlib import Path
+
 import streamlit as st
 
 location_button = st.components.v2.component(
@@ -14,30 +16,7 @@ location_button = st.components.v2.component(
         button:hover { color: var(--st-primary-color); border-color: var(--st-primary-color); }
         button:disabled { cursor: wait; opacity: .65; }
     ''',
-    js='''
-        export default function({ parentElement, setTriggerValue, data }) {
-            const button = parentElement.querySelector("button");
-            button.textContent = data;
-            button.onclick = () => {
-                if (!navigator.geolocation || !window.isSecureContext) {
-                    setTriggerValue("location", {error: "unavailable"});
-                    return;
-                }
-                button.disabled = true;
-                button.textContent = "위치 확인 중…";
-                function finish(value) {
-                    button.disabled = false;
-                    button.textContent = data;
-                    setTriggerValue("location", value);
-                }
-                navigator.geolocation.getCurrentPosition(
-                    ({coords}) => finish({lat: coords.latitude, lon: coords.longitude, accuracy: coords.accuracy}),
-                    (error) => finish({error: error.code}),
-                    {enableHighAccuracy: true, timeout: 10000, maximumAge: 0}
-                );
-            };
-        }
-    ''',
+    js=Path(__file__).with_suffix(".js").read_text(encoding="utf8"),
 )
 
 

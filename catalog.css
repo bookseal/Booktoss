@@ -161,3 +161,34 @@
 }
 h2.bt-result-title { padding:0; margin:.25rem 0 0; font-size:clamp(1.38rem,2.5vw,1.8rem); color:#183f30; overflow-wrap:anywhere; }
 .bt-result-title small { font-size:.9rem; font-weight:500; color:#4b6456; white-space:nowrap; }
+
+/* Keep Streamlit's own desktop controls available. The small-screen menu
+   uses the native drawer, with a trigger next to the BookToss logo. */
+.bt-totals { color:#425b4d; margin:0; display:flex; align-items:center; flex-wrap:wrap; gap:4px 12px; font-size:.9rem; }
+.bt-totals span { white-space:nowrap; color:#22543f; background:#eef4ec; padding:3px 8px; border-radius:8px; font-size:.82rem; }
+[data-testid="stSidebar"] [data-testid="stSidebarHeader"] button,
+[data-testid="stExpandSidebarButton"],[data-testid="stExpander"] summary,
+[data-testid="stDialog"] button,[data-testid="stDialog"] [data-baseweb="select"]>div,
+.st-key-result_tools [data-baseweb="select"]>div,.st-key-result_tools label { min-height:44px!important; }
+[data-testid="stSidebar"] [data-testid="stSidebarHeader"] button,
+[data-testid="stExpandSidebarButton"],[data-testid="stDialog"] button { min-width:44px!important; }
+.st-key-result_tools [role="radiogroup"] { gap:0 .75rem; }
+.st-key-result_tools label { margin:0; }
+.st-key-result_tools label p { white-space:nowrap; }
+@media(max-width:990px) {
+  .st-key-result_tools [data-testid="stHorizontalBlock"] { display:grid; grid-template-columns:minmax(0,1fr) minmax(108px,36%); gap:4px 10px; }
+  .st-key-result_tools [data-testid="stColumn"] { width:100%; min-width:0; }
+  .st-key-result_tools [data-testid="stColumn"]:first-child { grid-column:1/-1; }
+  .st-key-result_tools [role="radiogroup"] { gap:0 1.5rem; }
+}
+@media(max-width:768px) {
+  [data-testid="stExpandSidebarButton"] { display:none; }
+  [data-testid="stSidebar"][data-collapsed="false"] { width:min(85vw,320px)!important; }
+  [data-testid="stMain"] { scroll-padding-top:185px; }
+  [data-testid="stMainBlockContainer"] { padding-inline:1rem; }
+  .bt-totals { font-size:.85rem; }
+  .bt-result-title small { font-size:.82rem; }
+  .bt-more summary { line-height:1.6; }
+}
+[data-testid="stMain"] .st-key-result_tools [data-testid="stRadio"] label { min-width:44px; }
+[data-testid="stCaptionContainer"] p { color:#455f53; }

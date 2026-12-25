@@ -305,8 +305,10 @@ station = ORIGINS.get(st.session_state["station_choice"])
 origin = current_location or station
 
 error = st.session_state.get("location_error")
-origin_label = ("이전에 확인한 위치" if error else current_location.get("saved_name", "현재 위치")) if current_location else (
-    f'{station["district"]} {station["name"]}' if "district" in station else station["name"])
+if current_location:
+    origin_label = "이전에 확인한 위치" if error else current_location.get("saved_name", "현재 위치")
+else:
+    origin_label = f'{station["district"]} {station["name"]}' if "district" in station else station["name"]
 with st.sidebar:
     st.subheader("검색 위치")
     use_gps("location_button")
@@ -331,7 +333,6 @@ elif action:
 if error:
     st.warning(f"{error} 검색 기준은 {origin_label}입니다.")
 if current_location:
-    origin_label = "이전에 확인한 위치" if error else current_location.get("saved_name", "현재 위치")
     nearest = min(STATIONS.values(), key=lambda item: distance_km(item, origin))
     if distance_km(nearest, origin) > 5:
         nearest = min([nearest, *national_catalog.LIBRARIES], key=lambda item: distance_km(item, origin))
@@ -500,7 +501,8 @@ if query and origin and jobs:
         progress = "검색 중" if searching else "일부 미응답" if partial else "검색 종료"
         if not targets:
             st.info(f"{radius}km 이내에 연결된 도서관이 없습니다.")
-        st.caption(f"{origin_label} · {radius}km · 도서관 {branches:,}곳 · 소장 {len(books):,}건 · {progress} {done}/{len(targets)}")
+        st.html(f'<p class="bt-totals">{escape(origin_label)} · {radius}km · 도서관 {branches:,}곳 · 소장 {len(books):,}건 '
+                f'<span>{progress} {done}/{len(targets)}</span></p>')
         with st.expander("검색 진행 상황과 지역별 상세 정보"):
             st.caption(f"{received:,}건 수신" if national_catalog.TARGET in targets else f"검색 결과 {total:,}건 중 {received:,}건 수신")
             if targets:
@@ -518,7 +520,8 @@ if query and origin and jobs:
             if any("portal" in t for t in targets):
                 st.caption("지역 통합검색은 검색원마다 첫 페이지를 확인합니다. 인제군·세종·울산 동구의 전체 검색은 서명을 기준으로 합니다.")
         national_only = targets == (national_catalog.TARGET,)
-        view, availability, order = st.columns([3, 2.5, 2], vertical_alignment="center")
+        with st.container(key="result_tools"):
+            view, availability, order = st.columns([3, 2.5, 2], vertical_alignment="center")
         mode = view.radio("결과 보기", ["목록", "도서관별", "지도"], horizontal=True,
                           label_visibility="collapsed", key="result_mode")
         available_only = False if national_only else availability.checkbox("대출 가능한 도서만 보기", key="available_only")
