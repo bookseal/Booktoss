@@ -113,8 +113,8 @@
     <table class="roadmap">
       <tr><th>버전</th><th>이 버전이 끝나면…</th><th>핵심 기술</th><th>상태</th></tr>
       <tr><td>v0.0.1</td><td class="goal">Streamlit "Hello, BookToss" 화면이 브라우저에 뜬다</td><td>Streamlit</td><td class="st">✅ 완료</td></tr>
-      <tr class="next"><td>v0.0.2</td><td class="goal">터미널에서 Solar API에 첫 호출이 성공한다</td><td>Upstage Solar · .env</td><td class="st">⏳ 다음</td></tr>
-      <tr><td>v0.0.3</td><td class="goal">Streamlit 입력창에 쓰면 Solar의 답이 화면에 나온다</td><td>Streamlit + Solar</td><td class="st">예정</td></tr>
+      <tr><td>v0.0.2</td><td class="goal">터미널에서 Solar API에 첫 호출이 성공한다</td><td>Upstage Solar · .env</td><td class="st">✅ 완료</td></tr>
+      <tr><td>v0.0.3</td><td class="goal">Streamlit 입력창에 쓰면 Solar의 답이 화면에 나온다</td><td>Streamlit + Solar</td><td class="st">✅ 완료</td></tr>
       <tr><td>v0.0.4</td><td class="goal">코드를 <code>src/</code> 구조로 정리한다 (llm·nodes·graph 분리)</td><td>패키지 레이아웃</td><td class="st">예정</td></tr>
       <tr><td>v0.0.5</td><td class="goal">Playwright로 브라우저를 열고 어떤 페이지의 제목을 읽어온다</td><td>Playwright</td><td class="st">예정</td></tr>
       <tr><td>v0.0.6</td><td class="goal">설정에서 도서관 한 곳의 검색 URL을 찾아낸다 (resolve_catalog)</td><td>YAML · LangGraph 노드</td><td class="st">예정</td></tr>
@@ -378,6 +378,17 @@ resp = client.chat.completions.create(model="solar-pro2", messages=[...])</code>
       도서관 정보를 카드 안에서 나누고, 도서관 이름을 오른쪽 정보 영역에서 크게 보여줍니다.</p>
   </section>
 
+<section id="solar-form">
+<h2>v0.0.3 · Streamlit에서 질문 보내기</h2>
+<p>로컬 개발 환경의 .env에 UPSTAGE_API_KEY를 설정하고 streamlit run app.py를 실행합니다.
+Solar에게 질문하기를 열고 “독서 모임용 질문을 하나 만들어 줘”를 입력해 보세요.
+버튼을 누르는 순간에만 외부 API에 질문을 보냅니다. 민감한 정보는 입력하지 마세요.</p>
+<pre><code>with st.spinner("답변을 기다리는 중입니다"):
+    answer = ask_solar(get_client(), question)
+st.text(answer)</code></pre>
+<p>키가 없을 때는 안내문이 표시되고 도서 검색은 계속 사용할 수 있습니다.
+공개 배포에서는 API 비용을 제한하기 전까지 키를 연결하지 마세요.</p>
+</section>
 </main>
 
 <footer class="site">

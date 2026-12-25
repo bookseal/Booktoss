@@ -335,6 +335,30 @@ if not st.session_state.get("search_started"):
 else:
     search_hint.empty()
 
+with st.expander("Solar에게 질문하기"):
+    st.caption("질문을 Upstage로 보냅니다. 개인정보는 입력하지 마세요.")
+    with st.form("solar-question"):
+        question = st.text_input("질문", max_chars=600)
+        ask = st.form_submit_button("질문 보내기")
+    if ask:
+        st.session_state.pop("solar_answer", None)
+        if not question.strip():
+            st.info("질문을 입력하세요.")
+        else:
+            from openai import OpenAIError
+            from solar import ask_solar, get_client
+            try:
+                with st.spinner("답변을 기다리는 중입니다"):
+                    st.session_state.solar_answer = ask_solar(
+                        get_client().with_options(timeout=20, max_retries=0), question.strip()
+                    )
+            except SystemExit:
+                st.warning("Solar API 키가 설정되지 않았습니다. 도서 검색은 계속 사용할 수 있어요.")
+            except OpenAIError:
+                st.error("Solar 응답을 받지 못했습니다. 잠시 후 다시 시도하세요.")
+    if st.session_state.get("solar_answer"):
+        st.text(st.session_state.solar_answer)
+
 services = st.empty()
 if not st.session_state.get("search_started"):
     services.html(f'''
