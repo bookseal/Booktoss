@@ -16,8 +16,8 @@ TARGET = {
 BY_CODE = {row["code"]: row for row in BUSAN_LIBRARIES}
 
 
-def nearby_target(origin):
-    codes = ",".join(code for code, row in BY_CODE.items() if distance_km(row, origin) <= NEARBY_RADIUS_KM)
+def nearby_target(origin, radius=NEARBY_RADIUS_KM, excluded=()):
+    codes = ",".join(code for code, row in BY_CODE.items() if code not in excluded and distance_km(row, origin) <= radius)
     # SearchJobs keys the shared cache by target ID.
     return dict(TARGET, id="busan:" + codes, codes=codes)
 

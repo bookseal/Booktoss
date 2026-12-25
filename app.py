@@ -11,7 +11,7 @@ from urllib.parse import quote
 import streamlit as st
 
 from seoul_catalog import SOURCE_URL
-from search_jobs import TARGETS, GYEONGGI_REGIONS, SEARCH_FIELDS, SearchJobs, targets_for_origin
+from search_jobs import SEARCH_RADII, GYEONGGI_REGIONS, SEARCH_FIELDS, SearchJobs, targets_for_origin
 from library_directory import NEARBY_RADIUS_KM, distance_km
 from station_directory import (
     STATIONS, DEFAULT_STATION_LABEL, STATION_REGIONS, STATIONS_BY_REGION, DEFAULT_STATION_REGION,
@@ -126,7 +126,7 @@ def create_statuses(targets):
     }
 
 
-def render_region_status(panel, statuses, active_targets, targets):
+def render_region_status(panel, statuses, active_targets, targets, radius):
     active_regions = {target["region"] for target in targets if target["id"] in active_targets}
     cards = []
     for region, state in statuses.items():
@@ -141,7 +141,7 @@ def render_region_status(panel, statuses, active_targets, targets):
             css, icon, label = "partial", "!", "일부 미확인"
         else:
             css, icon, label = "success", "✓", "완료"
-        detail = f'5km 이내 {state["count"]:,}건 · 대출 가능 {state["available"]:,}건'
+        detail = f'{radius}km 이내 {state["count"]:,}건 · 대출 가능 {state["available"]:,}건'
         if state["unknown"]:
             detail += f' · 상태 미확인 {state["unknown"]:,}건'
         if not finished or state["errors"]:
@@ -167,24 +167,29 @@ def render_region_status(panel, statuses, active_targets, targets):
     """)
 
 
-def render_books(summary, results, books, total, received, available_only, origin_label, searching=False, limit=RESULT_PAGE_SIZE):
-    shown = [book for book in books if loan_class(book["status"]) == "available"] if available_only else books
-    scope = "현재까지" if searching else "검색 종료"
-    summary.caption(f"{scope} · 검색원별 최대 100건 · 검색 결과 {total:,}건 중 {received:,}건 수신 · 5km 이내 {len(books):,}건 · {len(shown):,}건 중 {min(limit, len(shown)):,}건 표시 · {origin_label}에서 가까운 순")
+def render_band(books, lower, upper, available_only, searching):
+    band = [book for book in books if lower < book["distance_km"] <= upper]
+    shown = [book for book in band if loan_class(book["status"]) == "available"] if available_only else band
+    label = f"{lower}km 초과 ~ {upper}km 이내" if lower > 0 else f"{upper}km 이내"
+    limits = st.session_state["band_limits"]
+    limit = limits.get(upper, RESULT_PAGE_SIZE)
+    st.markdown(f"**{label}** · {len(shown):,}건")
     if shown:
-        results.html('<section class="bt-results" aria-label="도서 목록">' + "".join(
+        st.html(f'<section class="bt-results" aria-label="{label} 도서 목록">' + "".join(
             book_card(book, book["region"]) for book in shown[:limit]
         ) + "</section>")
+        if len(shown) > limit and st.button(f"{min(RESULT_PAGE_SIZE, len(shown) - limit)}건 더 보기", key=f"more_{upper}"):
+            limits[upper] = limit + RESULT_PAGE_SIZE
+            st.rerun()
     elif searching:
-        results.info("다른 도서관의 응답을 기다리고 있습니다.")
-    elif not books:
-        results.info("직선거리 5km 이내에 확인된 도서가 없습니다. 지역별 검색 상태를 확인해 주세요.")
+        st.info("도서관의 응답을 기다리고 있습니다.")
+    elif not band:
+        st.info("이 거리에서 확인된 도서가 없습니다. 지역별 검색 상태를 확인해 주세요.")
     else:
-        results.info("대출 가능한 도서를 찾지 못했습니다. 체크를 해제하면 다른 대출 상태의 도서도 볼 수 있습니다.")
-    return len(shown)
+        st.info("대출 가능한 도서를 찾지 못했습니다. 체크를 해제하면 다른 대출 상태의 도서도 볼 수 있습니다.")
 
 
-def collect_results(updates, targets, origin):
+def collect_results(updates, targets, origin, radius):
     books = []
     total = 0
     received = 0
@@ -200,7 +205,7 @@ def collect_results(updates, targets, origin):
             received += len(update.books)
             for book in update.books:
                 distance = distance_km(book.get("branch"), origin)
-                if distance is None or distance > NEARBY_RADIUS_KM:
+                if distance is None or distance > radius:
                     continue
                 books.append({**book, "distance_km": distance,
                               "direction": direction_from_origin(book.get("branch"), origin)})
@@ -270,8 +275,7 @@ with station_column:
 current_location = st.session_state.get("current_location")
 station = STATIONS.get(st.session_state["station_choice"])
 origin = current_location or station
-nearby_targets = targets_for_origin(origin) if origin else ()
-regions = tuple(dict.fromkeys(target["region"] for target in nearby_targets))
+
 error = st.session_state.get("location_error")
 if error:
     fallback = "이전에 확인한 위치" if current_location else station["name"] if station else None
@@ -292,14 +296,10 @@ if current_location:
         st.warning("위치 오차가 커서 주변 도서관이 실제와 다를 수 있어요. 가까운 역을 선택해 보세요.")
 elif station:
     origin_label = station["name"]
-if origin:
-    region_text = " · ".join(regions) or "5km 이내 연결된 지역 없음"
-    st.caption(f"기준 위치: {origin_label} · 직선 5km 이내 검색: {region_text}")
-    if not nearby_targets:
-        st.info("이 기준 위치에서 5km 이내에 연결된 도서관이 없습니다. 다른 지하철역이나 현재 위치를 선택해 주세요.")
-else:
-    st.caption(f"지역: {st.session_state['station_region']} · 기준 지하철역을 선택해 주세요.")
-    st.session_state.pop("active_job", None)
+scope_note = st.empty()
+if not origin:
+    scope_note.caption(f"지역: {st.session_state['station_region']} · 기준 지하철역을 선택해 주세요.")
+    st.session_state.pop("radius_jobs", None)
 
 with st.form("catalog-search", border=False):
     field_column, input_column, button_column = st.columns([1.5, 5.5, 1.4], vertical_alignment="bottom")
@@ -346,7 +346,7 @@ if not st.session_state.get("search_started"):
     <li class="bt-service-card"><img src="{service_icon("nginx.svg")}" alt="" aria-hidden="true"><h4>NGINX</h4><p class="bt-service-type">역방향 프록시</p><p>이전 데모 HTTPS 요청 전달</p></li>
     <li class="bt-service-card"><img src="{service_icon("ssl.svg")}" alt="" aria-hidden="true"><h4>SSL 자동화</h4><p class="bt-service-type">TLS 인증서 자동화</p><p>이전 데모 인증서 발급과 갱신</p></li>
   </ul>
-  <p class="bt-service-note">검색 흐름: 서울시 통합검색 · 경기 시립·교육청 도서관 · 대전·부산 통합검색 · 기준 위치 직선 5km 이내 검색 · 검색원별 최대 100건 · 기준 위치 직선거리순 정렬 · 검색 결과 60초 캐시</p>
+  <p class="bt-service-note">검색 흐름: 서울시 통합검색 · 경기 시립·교육청 도서관 · 대전·부산 통합검색 · 직선 5km부터 최대 15km까지 검색 · 검색원별 요청당 최대 100건 · 기준 위치 직선거리순 정렬 · 검색 결과 60초 캐시</p>
   <p class="bt-service-legacy">주소 위치를 기준으로 계산한 대략적인 직선거리입니다. 일부 지점은 주소·지도 자료상 위치가 근사치일 수 있습니다. 좌표 자료: <a href="https://library.busan.go.kr/portal/module/libraryInfo/index.do?menu_idx=73&amp;lib_cate_code=0001">부산광역시 도서관포털</a> · <a href="https://www.data.go.kr/data/15093755/fileData.do" target="_blank" rel="noopener">국가철도공단</a> · <a href="https://lib.seoul.go.kr/slibsrch/main" target="_blank" rel="noopener">서울도서관</a> · <a href="https://www.data.go.kr/data/15013109/standard.do" target="_blank" rel="noopener">전국도서관표준데이터</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · <a href="https://www.u-library.kr/libGuide/list/1" target="_blank" rel="noopener">대전공공도서관</a> · <a href="https://lib.nyj.kr/intro/40220/contents.do" target="_blank" rel="noopener">남양주시 스마트도서관</a>.</p>
   <p class="bt-service-legacy">이전 데모 주소: <a href="https://booktoss.bit-habit.com" target="_blank" rel="noopener">booktoss.bit-habit.com</a> · 현재 중단 안내</p>
 </section>
@@ -362,58 +362,86 @@ if not new_query and location_changed:
     new_query = st.session_state.get("active_query", "")
     new_search_field = st.session_state.get("active_search_field", "all")
 
-if new_query and origin:
-    job = search_manager(id(SearchJobs)).get_or_start(new_query, nearby_targets, new_search_field) if nearby_targets else None
-    if nearby_targets and job is None:
+def request_band(query, field, radius, previous):
+    extra = targets_for_origin(origin, radius, previous)
+    if not extra:
+        return True, None
+    job = search_manager(id(SearchJobs)).get_or_start(query, extra, field)
+    if job is None:
         st.warning("검색 대기열이 가득 찼습니다. 잠시 뒤 다시 검색해 주세요.")
-        if location_changed:
-            st.session_state.pop("active_query", None)
-            st.session_state.pop("active_search_field", None)
-            st.session_state.pop("active_job", None)
-    else:
+    return job is not None, job
+
+
+if new_query and origin:
+    accepted, job = request_band(new_query, new_search_field, NEARBY_RADIUS_KM, ())
+    if accepted:
         st.session_state["active_query"] = new_query
         st.session_state["active_search_field"] = new_search_field
-        st.session_state["active_job"] = job
+        st.session_state["radius_jobs"] = {NEARBY_RADIUS_KM: job}
         st.session_state["available_only"] = True
-        st.session_state["visible_count"] = RESULT_PAGE_SIZE
+        st.session_state["band_limits"] = {}
+    elif location_changed:
+        st.session_state.pop("radius_jobs", None)
+
+jobs = st.session_state.get("radius_jobs", {})
+radius = max(jobs, default=NEARBY_RADIUS_KM)
+targets = tuple(target for batch in jobs.values() if batch for target in batch.targets)
+if origin:
+    scope_targets = targets if jobs else targets_for_origin(origin)
+    regions = tuple(dict.fromkeys(target["region"] for target in scope_targets))
+    region_text = " · ".join(regions) or "연결된 도서관 없음"
+    scope_note.caption(f"기준 위치: {origin_label} · 직선 {radius}km 이내 검색: {region_text}")
 
 query = st.session_state.get("active_query")
-if query and origin:
-    job = st.session_state.get("active_job")
-    targets = job.targets if job else ()
+if query and origin and jobs:
+    job = jobs[radius]
     was_running = job is not None and job.snapshot()[3] is None
 
     @st.fragment(run_every=1 if was_running else None)
     def search_results():
-        field_label = SEARCH_FIELDS[st.session_state.get("active_search_field", "all")]
-        st.subheader(f"‘{query}’ 도서관 검색 결과 · {field_label}")
-        if not job:
-            st.info("선택한 위치의 5km 이내에서 조회할 수 있는 검색원이 없습니다.")
-            return
-        updates, started, first_result, finished, checked_at, active_targets = job.snapshot()
-        searching = finished is None
+        field = st.session_state["active_search_field"]
+        st.subheader(f"‘{query}’ 도서관 검색 결과 · {SEARCH_FIELDS[field]}")
+        updates = []
+        started = checked_at = None
+        active_targets = set()
+        searching = False
+        for batch in jobs.values():
+            if batch is None:
+                continue
+            rows, started, first_result, finished, checked_at, active_targets = batch.snapshot()
+            updates.extend(rows)
+            searching = finished is None
         if was_running and not searching:
             st.rerun()
-        books, total, received, statuses = collect_results(updates, targets, origin)
-        progress = st.empty()
-        render_region_status(progress, statuses, active_targets, targets)
-        if started is not None:
+        books, total, received, statuses = collect_results(updates, targets, origin, radius)
+        if targets:
+            render_region_status(st.empty(), statuses, active_targets, targets, radius)
+        else:
+            st.info(f"{radius}km 이내에 연결된 도서관이 없습니다.")
+        if job and started is not None:
             elapsed = (finished or monotonic()) - started
             first_label = f" · 첫 수신 {first_result - started:.1f}초" if first_result is not None else ""
-            st.caption(f"{'검색 중' if searching else '검색 종료'} · {elapsed:.1f}초{first_label}")
-        else:
+            st.caption(f"{radius}km {'검색 중' if searching else '검색 종료'} · {elapsed:.1f}초{first_label}")
+        elif searching:
             st.caption("검색 요청 대기 중입니다.")
+        elif targets:
+            st.caption(f"{radius}km 검색 종료 · 기존 검색 결과에서 거리를 다시 확인했습니다.")
         available_only = st.checkbox("대출 가능한 도서만 보기", key="available_only")
-        summary = st.empty()
-        results = st.empty()
-        limit = st.session_state["visible_count"]
-        shown_count = render_books(summary, results, books, total, received, available_only, origin_label, searching=searching, limit=limit)
-        if shown_count > limit and st.button(f"{min(RESULT_PAGE_SIZE, shown_count - limit)}건 더 보기"):
-            st.session_state["visible_count"] += RESULT_PAGE_SIZE
-            st.rerun()
+        st.caption(f"검색 결과 {total:,}건 중 {received:,}건 수신 · {radius}km 이내 {len(books):,}건 · {origin_label}에서 가까운 순")
+        lower = -1
+        for upper in jobs:
+            render_band(books, lower, upper, available_only, searching and upper == radius)
+            lower = upper
+        if not searching and radius < SEARCH_RADII[-1]:
+            next_radius = SEARCH_RADII[len(jobs)]
+            if st.button(f"{next_radius}km까지 검색", use_container_width=True):
+                accepted, extra = request_band(query, field, next_radius, targets)
+                if accepted:
+                    jobs[next_radius] = extra
+                    st.rerun()
         if checked_at:
-            st.caption(f"확인 시각 {checked_at.astimezone(KST):%Y-%m-%d %H:%M:%S} (한국시간) · 대출 상태는 바뀔 수 있습니다.")
-        st.caption(f"거리 기준: {origin_label} 직선 5km · 좌표 자료: [부산광역시 도서관포털](https://library.busan.go.kr/portal/module/libraryInfo/index.do?menu_idx=73&lib_cate_code=0001) · [국가철도공단](https://www.data.go.kr/data/15093755/fileData.do), [서울도서관](https://lib.seoul.go.kr/slibsrch/main), [전국도서관표준데이터](https://www.data.go.kr/data/15013109/standard.do), [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [대전공공도서관](https://www.u-library.kr/libGuide/list/1), [남양주시 스마트도서관](https://lib.nyj.kr/intro/40220/contents.do)")
+            st.caption(f"최근 확인 시각 {checked_at.astimezone(KST):%Y-%m-%d %H:%M:%S} (한국시간) · 대출 상태는 바뀔 수 있습니다.")
+        st.caption(f"거리 기준: {origin_label} 직선 {radius}km · 좌표 자료: [부산광역시 도서관포털](https://library.busan.go.kr/portal/module/libraryInfo/index.do?menu_idx=73&lib_cate_code=0001) · [국가철도공단](https://www.data.go.kr/data/15093755/fileData.do), [서울도서관](https://lib.seoul.go.kr/slibsrch/main), [전국도서관표준데이터](https://www.data.go.kr/data/15013109/standard.do), [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [대전공공도서관](https://www.u-library.kr/libGuide/list/1), [남양주시 스마트도서관](https://lib.nyj.kr/intro/40220/contents.do)")
         if "부산광역시" in regions:
             st.link_button("부산광역시 도서관포털에서 확인", "https://library.busan.go.kr/portal/intro/search/indexForAllDetail.do?menu_idx=12")
         elif any(target.get("provider", "seoul") == "seoul" for target in targets):
