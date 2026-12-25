@@ -17,15 +17,14 @@ import national_catalog
 import regional_catalog
 import multi_search
 import search_health
-import search_bar
-from personal import render_personal, render_bookcase
+from browser_controls import location_button, render_personal, render_bookcase, render_search
 from results_view import branch_key, loan_class, publication_year, map_links, render_band_content, deduplicate
 import visit_info
 from origin_filter import group_options
 from station_directory import (
     STATIONS, DEFAULT_STATION_LABEL, STATION_REGIONS, DEFAULT_STATION_REGION, build_origins,
 )
-from location_control import location_button, location_error_message, read_position
+from location_control import location_error_message, read_position
 
 KST = timezone(timedelta(hours=9))
 RESULT_PAGE_SIZE = 100
@@ -319,7 +318,7 @@ with st.sidebar:
                             st.session_state.get("active_query"), st.session_state.get("active_search_field", "all")) or {}
 if event.get("kind") in ("origin", "gps"):
     set_origin(event.get("label"), event.get("position"))
-action = search_bar.render(origin_label)
+action = render_search(origin_label)
 if action.get("kind") == "place":
     pick_origin()
 elif action.get("kind") == "home" or event.get("kind") == "shelf":

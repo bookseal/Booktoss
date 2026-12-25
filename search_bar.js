@@ -24,6 +24,7 @@ export default function ({parentElement, setTriggerValue, data}) {
         expand(Boolean(data.draft?.open));
         if (data.revision) document.querySelector("main")?.scrollTo(0, 0);
     }
+    document.documentElement.classList.add("bt-has-menu");
     find("#open-menu").onclick = () => {
         document.querySelector('[data-testid="stExpandSidebarButton"]')?.click();
     };
@@ -68,5 +69,8 @@ export default function ({parentElement, setTriggerValue, data}) {
         }
         send({kind:"multi",queries,radius:Number(radius.value)});
     };
-    return () => resize.disconnect();
+    return () => {
+        resize.disconnect();
+        document.documentElement.classList.remove("bt-has-menu");
+    };
 }
