@@ -5,7 +5,7 @@ from urllib.parse import parse_qs, urljoin, urlsplit
 import requests
 from bs4 import BeautifulSoup
 
-from gyeonggi_catalog import common_record, count_from, node_text
+from gyeonggi_catalog import common_record, count_from, node_text, year_from
 from library_directory import BUSAN_LIBRARIES, NEARBY_RADIUS_KM, distance_km
 from seoul_catalog import CatalogError, CatalogUpdate, PAGE_SIZE
 
@@ -42,7 +42,7 @@ def parse_response(soup, target):
         books.append(common_record(
             target, link.get_text("", strip=True), fields.get("저자", ""), BY_CODE[code]["name"],
             fields.get("자료실", ""), fields.get("청구기호", ""), node_text(card, ".stateArea .state"),
-            cover["src"] if cover else None, urljoin(target["url"], link["href"]),
+            cover["src"] if cover else None, urljoin(target["url"], link["href"]), year=year_from(fields),
         ))
     if total and not books:
         raise CatalogError("부산 도서관 검색 결과의 형식을 확인하지 못했습니다.")

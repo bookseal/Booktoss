@@ -1,0 +1,14 @@
+{
+  "name":"BookToss 도서관 검색",
+  "short_name":"BookToss",
+  "lang":"ko",
+  "start_url":"./",
+  "scope":"./",
+  "display":"standalone",
+  "background_color":"#f5faf6",
+  "theme_color":"#20583f",
+  "icons":[
+    {"src":"icon-192.png","sizes":"192x192","type":"image/png"},
+    {"src":"icon-512.png","sizes":"512x512","type":"image/png"}
+  ]
+}

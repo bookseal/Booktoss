@@ -50,7 +50,7 @@ def parse_response(soup, target):
         book = common_record(
             target, title, values.get("저자", ""), target["name"], values.get("자료실", ""),
             values.get("청구기호", ""), status, urljoin(SOURCE_URL, cover["src"]) if cover else None,
-            urljoin(SOURCE_URL, title_node["href"]),
+            urljoin(SOURCE_URL, title_node["href"]), year=values.get("발행년도", ""),
         )
         book["catalog_source"] = "education"
         books.append(book)

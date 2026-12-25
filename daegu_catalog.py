@@ -5,7 +5,7 @@ from urllib.parse import parse_qs, urljoin, urlsplit
 from bs4 import BeautifulSoup
 from curl_cffi import requests
 
-from gyeonggi_catalog import common_record, count_from, node_text
+from gyeonggi_catalog import common_record, count_from, node_text, year_from
 from national_catalog import LIBRARIES
 from seoul_catalog import CatalogError, CatalogUpdate
 
@@ -36,7 +36,7 @@ def parse_response(soup, target):
                                fields.get("저자", ""), branch["name"], fields.get("소장도서관", "").partition("/")[2].split(":")[-1].strip(),
                                fields.get("청구기호", ""), fields.get("대출가능여부", ""),
                                urljoin(target["url"], image["src"]) if image else None,
-                               urljoin(target["url"], title["href"]))
+                               urljoin(target["url"], title["href"]), year=year_from(fields))
         books.append(dict(record, branch=branch))
     if total and not books:
         raise CatalogError("대구 도서관 검색 결과를 확인하지 못했습니다.")

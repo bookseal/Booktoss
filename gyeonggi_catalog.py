@@ -32,14 +32,21 @@ def count_from(text):
     return int(match.group(1).replace(",", ""))
 
 
-def common_record(target, title, author, library, room, call_number, status, cover=None, detail=None):
+def common_record(target, title, author, library, room, call_number, status, cover=None, detail=None, year=""):
     return {
-        "title": title, "author": author, "library": library, "room": room,
+        "title": title, "year": year, "author": author, "library": library, "room": room,
         "call_number": call_number, "status": status or "대출 상태 확인 불가",
         "cover_url": safe_url(cover) if cover and cover.startswith("https:") else None,
         "detail_url": safe_url(detail), "region": target["region"],
         "target_name": target["name"], "catalog_source": "city_direct",
     }
+
+
+def year_from(fields):
+    for key in ("발행년도", "발행년", "출판년도", "출판연도", "출판년", "발행연도"):
+        if fields.get(key):
+            return fields[key]
+    return ""
 
 
 def parse_jnet(soup, target):
@@ -73,7 +80,7 @@ def parse_jnet(soup, target):
             detail = urljoin(target["url"], path) + "?" + urlencode(params)
         books.append(common_record(target, title, fields.get("저자", ""), fields.get("도서관", fields.get("소장도서관", "")),
                                    fields.get("자료실", ""), fields.get("청구기호", ""),
-                                   node_text(card, ".bookStateBar .txt b"), cover.get("src") if cover else None, detail))
+                                   node_text(card, ".bookStateBar .txt b"), cover.get("src") if cover else None, detail, year=year_from(fields)))
     return books[:PAGE_SIZE], total
 
 

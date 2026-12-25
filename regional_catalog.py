@@ -106,7 +106,8 @@ def parse(soup, target, query, field):
         book = common_record(target, title, author, branch["name"],
                              info.get("자료실") or info.get("소장위치") or info.get("자료위치"),
                              info.get("청구기호"), status, detail=detail)
-        books.append(dict(book, branch=branch))
+        books.append(dict(book, branch=branch, year=info.get("발행년") or info.get("발행년도"),
+                          registration=info.get("등록번호") or card.get("data-brn")))
     if not books:
         raise CatalogError("검색된 도서관의 지점을 확인하지 못했습니다.")
     if name == "강원교육청" and field != "all":
