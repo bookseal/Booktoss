@@ -102,13 +102,13 @@ def distance_km(location, origin=STATION):
     return 6371.0088 * 2 * asin(sqrt(min(1, value)))
 
 
-def nearby_regions(origin, regions):
+def nearby_regions(origin, regions, radius=NEARBY_RADIUS_KM):
     """Find supported regions with a known library within the nearby radius."""
     nearest = {}
     for library in DATA["libraries"]:
         region = library["region"]
         if region in regions:
             distance = distance_km(library, origin)
-            if distance <= NEARBY_RADIUS_KM:
+            if distance <= radius:
                 nearest[region] = min(distance, nearest.get(region, float("inf")))
     return tuple(sorted(nearest, key=nearest.get))

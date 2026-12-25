@@ -22,21 +22,31 @@ GYEONGGI_REGIONS = tuple(dict.fromkeys(target["region"] for target in GYEONGGI_T
 TARGETS = SEOUL_TARGETS + GYEONGGI_TARGETS + (daejeon_catalog.TARGET, busan_catalog.TARGET)
 REGIONS = tuple(dict.fromkeys(target["region"] for target in TARGETS))
 SEARCH_FIELDS = {"all": "전체", "title": "서명", "author": "저자명"}
+SEARCH_RADII = (NEARBY_RADIUS_KM, 10, 15)
 
 
-
-def targets_for_origin(origin):
-    """Select regional catalogs and individual branches within the 5 km scope."""
-    regions = nearby_regions(origin, REGIONS)
+def targets_for_origin(origin, radius=NEARBY_RADIUS_KM, previous=()):
+    """Reuse regional responses and request only new targets when expanding."""
+    regions = nearby_regions(origin, REGIONS, radius)
+    seen = {target["id"] for target in previous}
     selected = []
     for target in TARGETS:
-        if target.get("kind") == "district" or target.get("provider") == "city":
+        if target["id"] in seen:
+            continue
+        if target["id"] == "busan":
             if target["region"] in regions:
-                selected.append(busan_catalog.nearby_target(origin) if target["id"] == "busan" else target)
+                prior_codes = {code for item in previous if item["region"] == target["region"]
+                               for code in item["codes"].split(",")}
+                batch = busan_catalog.nearby_target(origin, radius, prior_codes)
+                if batch["codes"]:
+                    selected.append(batch)
+        elif target.get("kind") == "district" or target.get("provider") == "city":
+            if target["region"] in regions:
+                selected.append(target)
         else:
             branch = find_library(target["region"], target["name"])
             distance = distance_km(branch, origin)
-            if distance is not None and distance <= NEARBY_RADIUS_KM:
+            if distance is not None and distance <= radius:
                 selected.append(target)
     order = {region: index for index, region in enumerate(regions)}
     return tuple(sorted(selected, key=lambda target: order.get(target["region"], len(order))))
