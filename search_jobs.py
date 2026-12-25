@@ -13,12 +13,13 @@ import seoul_catalog
 import gyeonggi_catalog
 import gyeonggi_education
 import daejeon_catalog
+import busan_catalog
 from library_directory import find_library, distance_km, nearby_regions, NEARBY_RADIUS_KM
 
 SEOUL_TARGETS = tuple(seoul_catalog.TARGETS)
 GYEONGGI_TARGETS = gyeonggi_catalog.TARGETS + gyeonggi_education.TARGETS
 GYEONGGI_REGIONS = tuple(dict.fromkeys(target["region"] for target in GYEONGGI_TARGETS))
-TARGETS = SEOUL_TARGETS + GYEONGGI_TARGETS + (daejeon_catalog.TARGET,)
+TARGETS = SEOUL_TARGETS + GYEONGGI_TARGETS + (daejeon_catalog.TARGET, busan_catalog.TARGET)
 REGIONS = tuple(dict.fromkeys(target["region"] for target in TARGETS))
 SEARCH_FIELDS = {"all": "전체", "title": "서명", "author": "저자명"}
 
@@ -31,7 +32,7 @@ def targets_for_origin(origin):
     for target in TARGETS:
         if target.get("kind") == "district" or target.get("provider") == "city":
             if target["region"] in regions:
-                selected.append(target)
+                selected.append(busan_catalog.nearby_target(origin) if target["id"] == "busan" else target)
         else:
             branch = find_library(target["region"], target["name"])
             distance = distance_km(branch, origin)
@@ -85,7 +86,7 @@ def run_job(job):
 
     def search_city(target):
         job.start_targets([target])
-        catalog = daejeon_catalog if target["id"] == "daejeon" else gyeonggi_catalog
+        catalog = {"대전광역시": daejeon_catalog, "부산광역시": busan_catalog}.get(target["region"], gyeonggi_catalog)
         job.add(catalog.search_city(job.query, target, job.search_field))
 
     def search_education():

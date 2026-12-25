@@ -16,7 +16,7 @@ from library_directory import NEARBY_RADIUS_KM, distance_km
 from station_directory import (
     STATIONS, DEFAULT_STATION_LABEL, STATION_REGIONS, STATIONS_BY_REGION, DEFAULT_STATION_REGION,
 )
-from location_control import location_button, read_position
+from location_control import location_button, location_error_message, read_position
 
 KST = timezone(timedelta(hours=9))
 RESULT_PAGE_SIZE = 100
@@ -79,7 +79,7 @@ def book_card(book, region):
         links.append(f'<a href="{escape(book["detail_url"])}" target="_blank" rel="noopener">도서 상세</a>')
     if book["library"] and "," not in book["library"]:
         province = "경기" if region in GYEONGGI_REGIONS else "서울"
-        location_text = f"{province} {region} {canonical_name}" if region != "대전광역시" else f"{region} {canonical_name}"
+        location_text = f"{province} {region} {canonical_name}" if region not in ("대전광역시", "부산광역시") else f"{region} {canonical_name}"
         location = quote(location_text, safe="")
         links.append(f'<a href="https://map.naver.com/p/search/{location}" target="_blank" rel="noopener">네이버 지도에서 위치 보기</a>')
     room_line = f'<p class="bt-library-detail">{room}</p>' if room else ""
@@ -214,7 +214,7 @@ def collect_results(updates, targets, origin):
 st.html("""
 <header class="bt-hero">
     <h1>BookToss</h1>
-    <p>가까운 서울·경기·대전 도서관에서 대출 가능한 책을 찾아보세요</p>
+    <p>가까운 서울·경기·대전·부산 도서관에서 대출 가능한 책을 찾아보세요</p>
 </header>
 """)
 # Results from the previous expandable search session cannot be used here.
@@ -239,24 +239,28 @@ def choose_region():
 location_changed = st.session_state.pop("origin_changed", False)
 if "station_choice" not in st.session_state or (st.session_state["station_choice"] not in STATIONS and st.session_state["station_choice"] is not None):
     st.session_state["station_choice"] = None if st.session_state.get("current_location") else DEFAULT_STATION_LABEL
-if st.session_state.get("station_region") not in STATIONS_BY_REGION:
+if not st.session_state.get("current_location") and st.session_state.get("station_region") not in STATIONS_BY_REGION:
     st.session_state["station_region"] = STATION_REGIONS.get(st.session_state["station_choice"], DEFAULT_STATION_REGION)
 region_column, station_column, location_column = st.columns([1.2, 3, 1.3], vertical_alignment="bottom")
 with location_column:
-    location_event = location_button(key="location_button", on_location_change=lambda: None).location
+    button_label = "📍 다시 시도" if st.session_state.get("location_error") else "📍 현재 위치 사용"
+    location_event = location_button(key="location_button", data=button_label, on_location_change=lambda: None).location
 if location_event:
     position = read_position(location_event)
     if position is not None:
+        position["checked_at"] = datetime.now(KST).strftime("%m/%d %H:%M:%S")
         st.session_state["current_location"] = position
+        st.session_state["station_region"] = None
         st.session_state["station_choice"] = None
         st.session_state.pop("location_error", None)
-        location_changed = True
+        st.session_state["origin_changed"] = True
     else:
-        st.session_state["location_error"] = "현재 위치를 확인하지 못했습니다. 브라우저 위치 권한을 확인하고 다시 시도해 주세요."
+        st.session_state["location_error"] = location_error_message(location_event)
+    st.rerun()
 with region_column:
-    st.selectbox("지역", options=list(STATIONS_BY_REGION), index=None,
+    st.selectbox("역 선택 지역", options=list(STATIONS_BY_REGION), index=None,
                  key="station_region", placeholder="지역 선택", on_change=choose_region)
-station_options = STATIONS_BY_REGION[st.session_state["station_region"]]
+station_options = STATIONS_BY_REGION.get(st.session_state["station_region"], [])
 if st.session_state["station_choice"] not in station_options:
     st.session_state["station_choice"] = None
 with station_column:
@@ -268,10 +272,27 @@ station = STATIONS.get(st.session_state["station_choice"])
 origin = current_location or station
 nearby_targets = targets_for_origin(origin) if origin else ()
 regions = tuple(dict.fromkeys(target["region"] for target in nearby_targets))
-if st.session_state.get("location_error"):
-    st.warning(st.session_state["location_error"])
+error = st.session_state.get("location_error")
+if error:
+    fallback = "이전에 확인한 위치" if current_location else station["name"] if station else None
+    st.warning(error + (f" 검색 기준은 {fallback}입니다." if fallback else " 기준 지하철역을 선택해 주세요."))
+if current_location:
+    origin_label = "이전에 확인한 위치" if error else "현재 위치"
+    nearest = min(STATIONS.values(), key=lambda item: distance_km(item, origin))
+    km = distance_km(nearest, origin)
+    distance = f"{km * 1000:.0f}m" if km < 1 else f"{km:.1f}km"
+    area = " ".join(nearest["address"].split()[:2])
+    accuracy = origin.get("accuracy")
+    precision = f"정확도 ±{accuracy:,.0f}m" if accuracy else "정확도 정보 없음"
+    point = f"{origin['lat']:.6f}/{origin['lon']:.6f}"
+    map_url = f"https://www.openstreetmap.org/#map=17/{point}"
+    st.markdown(f"**📍 {origin_label} · {nearest['name']}({area})에서 직선 {distance}**  "
+                f"\n{precision} · {origin.get('checked_at', '')} 확인 (한국 시간) · [지도에서 확인]({map_url})")
+    if accuracy and accuracy >= 1000:
+        st.warning("위치 오차가 커서 주변 도서관이 실제와 다를 수 있어요. 가까운 역을 선택해 보세요.")
+elif station:
+    origin_label = station["name"]
 if origin:
-    origin_label = "현재 위치" if current_location else station["name"]
     region_text = " · ".join(regions) or "5km 이내 연결된 지역 없음"
     st.caption(f"기준 위치: {origin_label} · 직선 5km 이내 검색: {region_text}")
     if not nearby_targets:
@@ -314,8 +335,8 @@ if not st.session_state.get("search_started"):
   <ul class="bt-service-grid bt-service-grid-tech">
     <li class="bt-service-card"><img src="{service_icon("python.svg")}" alt="" aria-hidden="true"><h4>Python</h4><p class="bt-service-type">프로그래밍 언어</p><p>검색 요청과 결과 처리 로직 작성</p></li>
     <li class="bt-service-card"><img src="{service_icon("streamlit.svg")}" alt="" aria-hidden="true"><h4>Streamlit</h4><p class="bt-service-type">웹 앱 프레임워크</p><p>Python 기반 검색 화면 구성</p></li>
-    <li class="bt-service-card"><img src="{service_icon("http.svg")}" alt="" aria-hidden="true"><h4>Requests</h4><p class="bt-service-type">HTTP 클라이언트 라이브러리</p><p>서울·경기·대전 도서관 HTTP 요청</p></li>
-    <li class="bt-service-card"><img src="{service_icon("html.svg")}" alt="" aria-hidden="true"><h4>ElementTree · Beautiful Soup</h4><p class="bt-service-type">XML·HTML 파서</p><p>서울·경기·대전 검색 결과 처리</p></li>
+    <li class="bt-service-card"><img src="{service_icon("http.svg")}" alt="" aria-hidden="true"><h4>Requests</h4><p class="bt-service-type">HTTP 클라이언트 라이브러리</p><p>서울·경기·대전·부산 도서관 HTTP 요청</p></li>
+    <li class="bt-service-card"><img src="{service_icon("html.svg")}" alt="" aria-hidden="true"><h4>ElementTree · Beautiful Soup</h4><p class="bt-service-type">XML·HTML 파서</p><p>서울·경기·대전·부산 검색 결과 처리</p></li>
   </ul>
   <h3>배포와 운영</h3>
   <ul class="bt-service-grid bt-service-grid-ops">
@@ -325,8 +346,8 @@ if not st.session_state.get("search_started"):
     <li class="bt-service-card"><img src="{service_icon("nginx.svg")}" alt="" aria-hidden="true"><h4>NGINX</h4><p class="bt-service-type">역방향 프록시</p><p>이전 데모 HTTPS 요청 전달</p></li>
     <li class="bt-service-card"><img src="{service_icon("ssl.svg")}" alt="" aria-hidden="true"><h4>SSL 자동화</h4><p class="bt-service-type">TLS 인증서 자동화</p><p>이전 데모 인증서 발급과 갱신</p></li>
   </ul>
-  <p class="bt-service-note">검색 흐름: 서울시 통합검색 · 경기 시립·교육청 도서관 · 대전 통합검색 · 기준 위치 직선 5km 이내 검색 · 검색원별 최대 100건 · 기준 위치 직선거리순 정렬 · 검색 결과 60초 캐시</p>
-  <p class="bt-service-legacy">주소 위치를 기준으로 계산한 대략적인 직선거리입니다. 일부 지점은 주소·지도 자료상 위치가 근사치일 수 있습니다. 좌표 자료: <a href="https://www.data.go.kr/data/15093755/fileData.do" target="_blank" rel="noopener">국가철도공단</a> · <a href="https://lib.seoul.go.kr/slibsrch/main" target="_blank" rel="noopener">서울도서관</a> · <a href="https://www.data.go.kr/data/15013109/standard.do" target="_blank" rel="noopener">전국도서관표준데이터</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · <a href="https://www.u-library.kr/libGuide/list/1" target="_blank" rel="noopener">대전공공도서관</a> · <a href="https://lib.nyj.kr/intro/40220/contents.do" target="_blank" rel="noopener">남양주시 스마트도서관</a>.</p>
+  <p class="bt-service-note">검색 흐름: 서울시 통합검색 · 경기 시립·교육청 도서관 · 대전·부산 통합검색 · 기준 위치 직선 5km 이내 검색 · 검색원별 최대 100건 · 기준 위치 직선거리순 정렬 · 검색 결과 60초 캐시</p>
+  <p class="bt-service-legacy">주소 위치를 기준으로 계산한 대략적인 직선거리입니다. 일부 지점은 주소·지도 자료상 위치가 근사치일 수 있습니다. 좌표 자료: <a href="https://library.busan.go.kr/portal/module/libraryInfo/index.do?menu_idx=73&amp;lib_cate_code=0001">부산광역시 도서관포털</a> · <a href="https://www.data.go.kr/data/15093755/fileData.do" target="_blank" rel="noopener">국가철도공단</a> · <a href="https://lib.seoul.go.kr/slibsrch/main" target="_blank" rel="noopener">서울도서관</a> · <a href="https://www.data.go.kr/data/15013109/standard.do" target="_blank" rel="noopener">전국도서관표준데이터</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · <a href="https://www.u-library.kr/libGuide/list/1" target="_blank" rel="noopener">대전공공도서관</a> · <a href="https://lib.nyj.kr/intro/40220/contents.do" target="_blank" rel="noopener">남양주시 스마트도서관</a>.</p>
   <p class="bt-service-legacy">이전 데모 주소: <a href="https://booktoss.bit-habit.com" target="_blank" rel="noopener">booktoss.bit-habit.com</a> · 현재 중단 안내</p>
 </section>
 ''')
@@ -392,7 +413,10 @@ if query and origin:
             st.rerun()
         if checked_at:
             st.caption(f"확인 시각 {checked_at.astimezone(KST):%Y-%m-%d %H:%M:%S} (한국시간) · 대출 상태는 바뀔 수 있습니다.")
-        st.caption(f"거리 기준: {origin_label} 직선 5km · 좌표 자료: [국가철도공단](https://www.data.go.kr/data/15093755/fileData.do), [서울도서관](https://lib.seoul.go.kr/slibsrch/main), [전국도서관표준데이터](https://www.data.go.kr/data/15013109/standard.do), [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [대전공공도서관](https://www.u-library.kr/libGuide/list/1), [남양주시 스마트도서관](https://lib.nyj.kr/intro/40220/contents.do)")
-        st.link_button("서울시 도서관 자료 통합검색에서 확인", SOURCE_URL)
+        st.caption(f"거리 기준: {origin_label} 직선 5km · 좌표 자료: [부산광역시 도서관포털](https://library.busan.go.kr/portal/module/libraryInfo/index.do?menu_idx=73&lib_cate_code=0001) · [국가철도공단](https://www.data.go.kr/data/15093755/fileData.do), [서울도서관](https://lib.seoul.go.kr/slibsrch/main), [전국도서관표준데이터](https://www.data.go.kr/data/15013109/standard.do), [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [대전공공도서관](https://www.u-library.kr/libGuide/list/1), [남양주시 스마트도서관](https://lib.nyj.kr/intro/40220/contents.do)")
+        if "부산광역시" in regions:
+            st.link_button("부산광역시 도서관포털에서 확인", "https://library.busan.go.kr/portal/intro/search/indexForAllDetail.do?menu_idx=12")
+        elif any(target.get("provider", "seoul") == "seoul" for target in targets):
+            st.link_button("서울시 도서관 자료 통합검색에서 확인", SOURCE_URL)
 
     search_results()
