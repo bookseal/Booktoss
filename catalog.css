@@ -162,6 +162,7 @@
 [data-testid="stSidebar"] [data-testid="stExpander"] details { border:0; border-top:1px solid var(--bt-line); border-radius:0; }
 [data-testid="stSidebar"] [data-testid="stExpander"] summary { padding:.6rem 0; }
 [data-testid="stMain"] { color:var(--bt-ink); scroll-padding-top:9rem; }
+[data-testid="stLayoutWrapper"]:has(> .st-key-topbar) { position:sticky; top:3.75rem; z-index:50; }
 .st-key-topbar { background:white; padding: .35rem 0 .8rem; border-bottom:1px solid var(--bt-line); }
 [data-testid="stButton"] button,[data-testid="stFormSubmitButton"] button,[data-testid="stLinkButton"] a { min-height:44px; border-radius:12px; font-weight:600; }
 [data-testid="stMain"] :focus-visible, [data-testid="stSidebar"] :focus-visible { outline: 3px solid #236a55; outline-offset:2px; }
@@ -169,3 +170,5 @@
 @media(max-width:740px) {
   [data-testid="stMainBlockContainer"] { padding-inline:1rem; }
 }
+[data-testid="stSidebar"] .bt-flow-steps,[data-testid="stSidebar"] .bt-service-grid { grid-template-columns:1fr; }
+.st-key-sidebar_place button { width:100%; background:#e5efe3; border:none; color:#164532; }

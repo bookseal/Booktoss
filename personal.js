@@ -149,7 +149,7 @@ export default function ({parentElement, setTriggerValue, data}) {
         if (state.recent.length) {
             button(recent, "기록 지우기", () => {state.recent = []; refresh();});
         } else node(root, "p", state.remember ? "검색한 책이 여기에 표시됩니다." : "검색 기록 저장이 꺼져 있어요.");
-        node(root, "h3", "읽고 싶은 책");
+        node(root, "h3", "읽고 싶은 책 · " + state.wishes.length);
         addForm(root, "읽고 싶은 책 제목", data.field === "author" ? "" : data.query, 160, "책 추가", title => {
             if (state.wishes.includes(title)) return notify("이미 목록에 있는 책입니다.");
             state.wishes.unshift(title);

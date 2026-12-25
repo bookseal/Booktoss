@@ -9,7 +9,7 @@ location_button = st.components.v2.component(
         button {
             font: inherit; color: var(--st-text-color); background: var(--st-background-color);
             border: 1px solid var(--st-border-color); border-radius: .5rem;
-            padding: .45rem .8rem; cursor: pointer; width: 100%;
+            padding: .45rem .8rem; cursor: pointer; width: 100%; min-height:44px;
         }
         button:hover { color: var(--st-primary-color); border-color: var(--st-primary-color); }
         button:disabled { cursor: wait; opacity: .65; }
