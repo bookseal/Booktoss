@@ -49,6 +49,11 @@ def direction_from_origin(location, origin):
 
 
 def book_card(book, region):
+    from match_fields import match_labels
+    matches = ""
+    if st.session_state.get("active_search_field") == "all":
+        labels = match_labels(st.session_state.get("active_query"), book)
+        matches = '<small class="bt-match">' + " · ".join(labels) + "</small>"
     title = escape(book["title"])
     author = escape(book["author"] or "")
     library_name = book["library"] or "소장관 미제공"
@@ -102,6 +107,7 @@ def book_card(book, region):
     <article class="bt-card">
         <div class="bt-cover" aria-hidden="true"><span>표지 없음</span>{cover}</div>
         <div class="bt-card-body">
+            {matches}
             <h3>{title}</h3>
             {author_line}
         </div>
@@ -314,7 +320,7 @@ if not origin:
 with st.form("catalog-search", border=False):
     field_column, input_column, button_column = st.columns([1.5, 5.5, 1.4], vertical_alignment="bottom")
     with field_column:
-        search_field = st.selectbox("검색 조건", options=list(SEARCH_FIELDS), format_func=SEARCH_FIELDS.get,
+        search_field = st.selectbox("검색 조건", options=list(SEARCH_FIELDS), format_func={"all": "통합 검색", "title": "도서 제목", "author": "작가명"}.get,
                                     label_visibility="collapsed", key="search_field", placeholder="검색 조건")
     with input_column:
         title = st.text_input("책 검색", placeholder="검색어를 입력하세요", max_chars=160, label_visibility="collapsed")
@@ -331,7 +337,7 @@ else:
 
 search_hint = st.empty()
 if not st.session_state.get("search_started"):
-    search_hint.caption("전체·서명·저자명 중 검색 조건을 선택할 수 있습니다. 5km 안에서 시작해 10km, 15km까지 넓힐 수 있습니다. 전국 소장 정보는 대출 상태가 표시되지 않을 수 있습니다.")
+    search_hint.caption("통합 검색·도서 제목·작가명 중 검색 조건을 선택할 수 있습니다. 5km 안에서 시작해 10km, 15km까지 넓힐 수 있습니다. 전국 소장 정보는 대출 상태가 표시되지 않을 수 있습니다.")
 else:
     search_hint.empty()
 
