@@ -17,7 +17,7 @@ import national_catalog
 import regional_catalog
 import multi_search
 import search_health
-from browser_controls import location_button, render_personal, render_bookcase, render_search
+from browser_controls import location_button, render_bookcase, render_personal, render_search
 from results_view import branch_key, loan_class, publication_year, map_links, render_band_content, deduplicate
 import visit_info
 from origin_filter import group_options

@@ -31,7 +31,8 @@ export default function ({parentElement, setTriggerValue, data}) {
     const hint = () => {
         input.placeholder = input.clientWidth < 235 ? "제목·작가 검색" : "책 제목이나 작가를 검색하세요";
     };
-    const resize = new ResizeObserver(hint);
+    head.resize?.disconnect();
+    const resize = head.resize = new ResizeObserver(hint);
     resize.observe(input);
     hint();
     find("#home").onclick = () => {
@@ -71,6 +72,6 @@ export default function ({parentElement, setTriggerValue, data}) {
     };
     return () => {
         resize.disconnect();
-        document.documentElement.classList.remove("bt-has-menu");
+        if (head.resize === resize) document.documentElement.classList.remove("bt-has-menu");
     };
 }

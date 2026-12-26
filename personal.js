@@ -14,6 +14,10 @@ export default function ({parentElement, setTriggerValue, data}) {
     // Both components live in the same Streamlit document, including when
     // storage is blocked. Never send the saved collection back to Python.
     const cache = window[Symbol.for(key)] ??= {listeners:new Set()};
+    // Streamlit can re-run this module before disposing the previous mount.
+    // Own one subscription per surface, even across sidebar remounts.
+    cache.dispose ??= new Map();
+    cache.dispose.get(data.view)?.();
     if (!cache.state) {
         try { cache.state = shelfState(JSON.parse(localStorage.getItem(key))); }
         catch { cache.state = shelfState(); cache.blocked = true; }
@@ -207,7 +211,9 @@ export default function ({parentElement, setTriggerValue, data}) {
             const saved = titles.has(button.dataset.title);
             const text = saved ? "♥ 저장됨" : "♡ 서재 담기";
             if (button.textContent !== text) button.textContent = text;
-            button.setAttribute("aria-pressed", String(saved));
+            if (button.getAttribute("aria-pressed") !== String(saved)) {
+                button.setAttribute("aria-pressed", String(saved));
+            }
         }
     }
     function onImageError(event) {
@@ -253,10 +259,14 @@ export default function ({parentElement, setTriggerValue, data}) {
         });
         observer.observe(document.querySelector("main"),{childList:true,subtree:true});
     }
-    return () => {
+    function dispose() {
+        if (cache.dispose.get(data.view) !== dispose) return;
+        cache.dispose.delete(data.view);
         observer?.disconnect();
         document.removeEventListener("click",toggle);
         document.removeEventListener("error",onImageError,true);
         cache.listeners.delete(draw);
-    };
+    }
+    cache.dispose.set(data.view, dispose);
+    return dispose;
 }
