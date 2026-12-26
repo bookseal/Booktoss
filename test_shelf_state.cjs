@@ -23,3 +23,37 @@ test('mixed shelves retain cover metadata without accepting executable links', (
     assert.equal(saved.remember,false);
     assert.deepEqual(saved.places,[]);
 });
+
+test('repeated sidebar renders keep a single click handler and one storage update per click', () => {
+    const listeners = new Set();
+    const writes = [];
+    const control = {dataset:{title:"소년이 온다",author:"한강",cover:""}, getAttribute(){}, setAttribute(){}};
+    const document = {
+        createElement:()=>({append(){},setAttribute(){}}),
+        addEventListener:(type,fn)=>{ if(type==='click') listeners.add(fn); },
+        removeEventListener:(type,fn)=>{ if(type==='click') listeners.delete(fn); },
+        querySelectorAll:()=>[control], querySelector:()=>({})
+    };
+    const context = {document,window:{},MutationObserver:class{observe(){} disconnect(){}},
+        localStorage:{getItem:()=>null,setItem:(_,s)=>writes.push(JSON.parse(s))}};
+    const mount = vm.runInNewContext(fs.readFileSync(__dirname+'/shelf_state.js','utf8') +
+        '\n(' + fs.readFileSync(__dirname+'/personal.js','utf8').replace('export default','') + ')',context);
+    const sidebar = () => {
+        const root = {append(){},replaceChildren(){}};
+        return mount({data:{view:"side"},parentElement:{querySelector:()=>root}});
+    };
+    const old = sidebar();
+    sidebar();
+    const current = sidebar();
+    old();
+    assert.equal(listeners.size,1);
+    const click = () => listeners.forEach(fn=>fn({target:{closest:()=>control}}));
+    click();
+    assert.equal(writes.length,1);
+    assert.equal(writes[0].wishes.length,1);
+    click();
+    assert.equal(writes.length,2);
+    assert.equal(writes[1].wishes.length,0);
+    current();
+    assert.equal(listeners.size,0);
+});
