@@ -398,6 +398,14 @@ resp = client.chat.completions.create(model="solar-pro2", messages=[...])</code>
     <h2>휴대폰에서 검색 흐름 점검하기</h2>
     <p>작은 화면에서 위쪽의 위치를 눌러 역이나 도서관을 바꾸고 메뉴를 열어 내 서재를 확인합니다. 같은 검색에서 목록과 지도를 오가고, 스크롤한 뒤 다시 상단 검색창에 입력해 보세요. GPS 접근이 차단되면 표시된 실제 기준 위치를 확인합니다.</p>
   </section>
+  <section id="public-homepage">
+    <h2>공식 홈페이지와 검색 앱의 역할 나누기</h2>
+    <p>정적 HTML, CSS, JavaScript를 <code>site/</code>에 작성하고 Cloudflare Pages에 배포합니다.
+      기존 Streamlit 앱은 검색을 실행하며, 공식 홈페이지에서는 검색과 배포 흐름 및 부하 분산 전략을 시각적으로 설명합니다.
+      검색 서비스가 열리지 않으면 홈페이지에 남아 직접 배포 안내를 이용할 수 있습니다.</p>
+    <p>그림은 <code>node tools/build_homepage_figures.mjs</code>로 생성합니다. 로컬에서는
+      <code>python3 -m http.server 8000 --directory site</code>로 화면을 확인합니다.</p>
+  </section>
 </main>
 
 <footer class="site">
