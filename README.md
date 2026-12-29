@@ -8,6 +8,16 @@ BookToss는 전국 도서관의 소장 정보를 가까운 지역부터 검색�
 
 도서관을 자주 이용하는 분, Python을 처음 배우는 분, 웹 개발자 모두 환영합니다. 검색 오류 제보, 위치 정보 보완, UI 개선, 문서 수정 등 작은 기여도 함께해 주세요.
 
+## 실제 검색 시연
+
+광화문역 기준 5km에서 『내가 틀릴 수도 있습니다』를 검색하는 실제 화면입니다. 위치 선택부터 도서관 소장·대출 상태와 지도 확인까지 17초로 편집했습니다.
+
+https://github.com/user-attachments/assets/30fa24a2-dfd0-4afc-aae5-c43acb6b618f
+
+[공식 홈페이지에서 보기](https://booktoss.futurereadycampus.com/) · [MP4 원본 재생](https://booktoss.futurereadycampus.com/assets/booktoss-demo.mp4) · [영상 파일](site/assets/booktoss-demo.mp4)
+
+조회 결과는 2026년 12월 29일 검색 시점의 정보입니다.
+
 ## 운영 및 부하 분산 전략
 
 BookToss는 무료 호스팅으로 서비스를 시작하고, 이용자가 늘어도 홈페이지와 사용 안내에 접근할 수 있도록 역할을 분리했습니다. Streamlit Community Cloud의 CPU·메모리 등 리소스 한도에 걸리거나 검색 앱이 일시적으로 열리지 않을 때도 별도의 Cloudflare Pages 홈페이지에서 이용 방법을 확인할 수 있습니다.
