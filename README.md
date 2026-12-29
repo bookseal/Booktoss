@@ -4,9 +4,68 @@
 
 BookToss는 전국 도서관의 소장 정보를 가까운 지역부터 검색하는 웹 서비스입니다. 도서관별 홈페이지를 방문하는 시간을 줄이고, 대출 가능한 도서와 선택한 역·도서관·현재 위치에서 가까운 소장관을 쉽게 찾을 수 있도록 만들었습니다.
 
-**[BookToss 사용하기](https://booktoss.streamlit.app/)** · **[Issue 남기기](https://github.com/bookseal/Booktoss/issues/new)** · **[Pull Requests](https://github.com/bookseal/Booktoss/pulls)**
+**[BookToss 공식 홈페이지](https://booktoss.futurereadycampus.com/)** · **[바로 책 검색하기](https://booktoss.streamlit.app/)** · **[Issue 남기기](https://github.com/bookseal/Booktoss/issues/new)** · **[Pull Requests](https://github.com/bookseal/Booktoss/pulls)**
 
 도서관을 자주 이용하는 분, Python을 처음 배우는 분, 웹 개발자 모두 환영합니다. 검색 오류 제보, 위치 정보 보완, UI 개선, 문서 수정 등 작은 기여도 함께해 주세요.
+
+## 운영 및 부하 분산 전략
+
+BookToss는 무료 호스팅으로 서비스를 시작하고, 이용자가 늘어도 홈페이지와 사용 안내에 접근할 수 있도록 역할을 분리했습니다. Streamlit Community Cloud의 CPU·메모리 등 리소스 한도에 걸리거나 검색 앱이 일시적으로 열리지 않을 때도 별도의 Cloudflare Pages 홈페이지에서 이용 방법을 확인할 수 있습니다.
+
+### 하나의 GitHub 저장소, 세 가지 배포
+
+| 배포 환경 | 역할 | 주소 |
+| --- | --- | --- |
+| Cloudflare Pages | 정적 홈페이지, 검색 시연 영상, 직접 배포 안내 | [booktoss.futurereadycampus.com](https://booktoss.futurereadycampus.com/) |
+| Streamlit Community Cloud | Python 검색 앱, 도서관 소장·대출 상태 조회 | [booktoss.streamlit.app](https://booktoss.streamlit.app/) |
+| GitHub Pages | 개발 기록과 튜토리얼 | [개발 튜토리얼](https://bookseal.github.io/Booktoss/) |
+
+```mermaid
+flowchart TD
+    Repo["GitHub · main"] -->|site/| Home["Cloudflare Pages · 공식 홈페이지"]
+    Repo -->|app.py| Main["Streamlit · 공식 검색 앱"]
+    Repo -->|docs/| Docs["GitHub Pages · 개발 기록"]
+    Reader["이용자"] --> Home
+    Home -->|"책 검색"| Main
+    Home -->|"직접 배포 안내"| Fork["GitHub · 내 저장소에 Fork"]
+    Repo --> Fork
+    Fork --> Own["내 Streamlit 검색 앱"]
+    Reader -->|"내 주소로 접속"| Own
+    Main --> Libraries["공식 도서관 검색원"]
+    Own --> Libraries
+```
+
+홈페이지의 HTML·CSS·JavaScript와 HyperFrames로 제작한 실제 검색 시연 영상은 정적 파일로 제공됩니다. 광화문역에서 『내가 틀릴 수도 있습니다』를 검색하는 영상을 재생해도 검색 앱에 별도의 검색 요청이 발생하지 않습니다. 검색할 때만 검색 앱으로 이동합니다.
+
+### 검색량 제어와 독립 배포
+
+1. **한 앱 안에서 검색 작업을 제한하고 공유합니다.** 같은 검색어·검색 조건·검색원 범위의 진행 중인 작업을 공유하며, 오류 없이 완료된 결과는 최대 60초간 재사용합니다. 한 앱의 검색 프로세스는 한 번에 한 작업을 실행하고 최대 두 작업을 추가로 대기시킵니다. 작업 종료 후 최소 3초를 기다린 뒤 다음 작업을 시작하며, 각 작업 내부에서 최대 4개의 검색원 작업을 병행합니다. 처리 한도를 넘으면 재시도 안내를 표시합니다. 구현은 [search_jobs.py](search_jobs.py)에 있습니다.
+2. **필요한 사람이나 독서 모임은 개인 앱에 접속합니다.** 공개 GitHub 저장소를 각자 Fork하고 자신의 Streamlit Community Cloud 계정에 배포하면 앱마다 독립된 검색 프로세스와 대기열·캐시를 사용합니다. 사용자가 자신이 만든 앱 주소로 접속하면 공식 검색 앱에 집중되는 작업을 줄일 수 있습니다.
+
+예를 들어 캐시가 없는 서로 다른 한 권 검색 6건이 동시에 들어오는 상황을 가정해 봅시다.
+
+| 접속 방식 | 즉시 실행 | 대기 | 재시도 필요 |
+| --- | ---: | ---: | ---: |
+| 공식 앱 한 곳에 요청 6건 | 1 | 2 | 3 |
+| 공식 앱과 개인 앱 두 곳에 2건씩 분배 | 3 | 3 | 0 |
+
+[부하 분산 모의 실험](https://booktoss.futurereadycampus.com/#load-balance)에서 요청 건수를 바꿔 비교할 수 있습니다. 위 숫자는 검색 작업 단위의 대기열 모델이며, 실제 동시 이용자 수나 일·월간 수용량 측정값은 아닙니다.
+
+현재 사용자가 직접 앱 주소를 선택하는 방식으로 분산을 제안하고 있습니다. 자동 라우팅 로드 밸런서는 구성되어 있지 않으며, 개인 앱 사이에도 캐시를 공유하지 않습니다. 각 앱에는 호스팅 서비스의 리소스 정책이 적용되고 모든 앱이 같은 외부 도서관 검색원을 이용하므로, 여러 앱에 배포할 때도 검색 범위·요청 제한·캐시 정책을 유지해야 합니다.
+
+### 내 BookToss 만들기
+
+공식 검색 앱을 이용하기 어렵거나 가족·독서 모임에서 별도로 이용하고 싶은 분을 위한 방법입니다. 일반적인 도서 검색에는 별도 LLM API 키나 지도 API 키가 필요하지 않습니다.
+
+1. [GitHub 계정](https://github.com/signup)을 만들고 [Booktoss Fork](https://github.com/bookseal/Booktoss/fork) 페이지에서 **Create fork**를 눌러 내 계정에 저장소 복사본을 만듭니다.
+2. [Streamlit Community Cloud](https://share.streamlit.io/)에 가입하고 GitHub 계정을 연결합니다.
+3. **Create app**을 누르고 기존 앱을 배포하는 옵션을 선택합니다.
+4. Repository는 내 Booktoss 저장소, Branch는 `main`, Main file path는 `app.py`를 선택하고 Deploy를 누릅니다.
+5. 배포가 완료되면 나만의 `*.streamlit.app` 주소에서 검색합니다.
+
+공식 앱에 Fork 버튼이 표시된다면 Streamlit의 [간편 복제 방법](https://docs.streamlit.io/deploy/streamlit-community-cloud/get-started/fork-and-edit-a-public-app)도 이용할 수 있습니다. 공식 앱을 열 수 없는 경우에는 위 GitHub 복제 방식으로 진행하세요. [Streamlit 배포 공식 문서](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy)와 [홈페이지의 초보자용 직접 배포 안내](https://booktoss.futurereadycampus.com/#self-host)를 참고할 수 있습니다.
+
+개인 앱은 주소가 다르므로 기존 브라우저의 내 서재와 즐겨찾기는 자동으로 이전되지 않습니다. 원본 프로젝트가 업데이트되면 내 Fork도 동기화해야 변경을 반영할 수 있습니다. 현재 저장소의 라이선스는 별도 선정 논의 중입니다. [개발 기록 및 라이선스](#개발-기록-및-라이선스)를 참고하세요.
 
 ## 책 찾기와 내 서재
 
@@ -95,6 +154,8 @@ flowchart TD
 | HTML · CSS | 도서 카드, 검색 진행 상태, 서비스 소개 |
 | GitHub | 소스 관리, Issue, 코드 리뷰 |
 | Streamlit Community Cloud | `main/app.py` 실행 및 자동 배포 |
+| Cloudflare Pages | `site/` 정적 홈페이지 및 이용 안내 배포 |
+| GitHub Pages | `docs/` 개발 기록 및 튜토리얼 배포 |
 
 ### 프로젝트 구조
 
@@ -118,6 +179,7 @@ Booktoss/
 ├── catalog.css                     # 앱 스타일
 ├── search-flow.html                # 첫 화면의 검색 흐름 소개
 ├── assets/                         # 서비스 아이콘
+├── site/                          # Cloudflare Pages 공식 홈페이지
 ├── requirements.txt               # Python 의존성
 └── docs/                           # 초기 개발 기록 및 이전 버전
 ```
@@ -165,7 +227,7 @@ git push -u origin feat/my-improvement
 
 PR 본문에는 변경 내용과 이유, 관련 Issue 번호, 검증 방법과 결과를 적어 주세요. UI 변경이라면 전후 화면을 첨부하면 리뷰에 도움이 됩니다. 관련 Issue를 해결하는 PR에는 `Closes #이슈번호`를 넣을 수 있습니다.
 
-리뷰 후 PR이 병합되면 `main`의 변경 사항이 Streamlit Community Cloud에 반영됩니다.
+리뷰 후 PR이 병합되면 `main`의 변경 사항이 Streamlit Community Cloud, Cloudflare Pages와 GitHub Pages의 배포에 반영됩니다.
 
 ### 3. 기여 아이디어
 
