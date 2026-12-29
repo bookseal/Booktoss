@@ -37,7 +37,7 @@ Claude가 각 단계의 튜토리얼 HTML을 먼저 써주고, 사람은 그걸 
   **완성된 코드를 출력(채팅)으로 제시**한다. 사용자가 직접 타이핑하며 익힌다.
 - **매 대화/단계마다** Upstage 제품(Solar = Chat/Reasoning, Document Digitization, Information Extraction,
   Console/DX)을 만지는 순간에 맞춰 **메타인지 질문 1~2개**를 던진다 (짧게, 한 줄 답이면 충분).
-- 사용자의 답은 루트 `upstage-notes.md`에 **최신순**으로 누적한다. 각 엔트리에 `날짜시간 · 버전/브랜치 ·
+- 사용자의 답은 `notes/upstage-notes.md`에 **최신순**으로 누적한다. 각 엔트리에 `날짜시간 · 버전/브랜치 ·
   제품영역 태그`를 박는다. 출처(어떤 작업 때의 인상인지)는 git이 추적하므로 SHA는 손으로 안 적는다.
 
 ## 튜토리얼 페이지

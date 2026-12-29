@@ -46,7 +46,7 @@ if __name__ == "__main__":
     years = list(range(2026, 2031))
     calendar = {"years": years, "holidays": sorted(d.isoformat() for d in holidays.KR(years=years))}
     lines = [json.dumps(e, ensure_ascii=False) for e in entries]
-    Path("visit_data.json").write_text(
+    (Path(__file__).resolve().parents[1] / "booktoss" / "data" / "visit_data.json").write_text(
         '{"calendar": ' + json.dumps(calendar) + ', "libraries": [\n' + ',\n'.join(lines) + '\n]}\n',
         encoding="utf-8",
     )

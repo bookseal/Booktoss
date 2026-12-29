@@ -49,7 +49,7 @@ flowchart TD
 
 ### 검색량 제어와 독립 배포
 
-1. **한 앱 안에서 검색 작업을 제한하고 공유합니다.** 같은 검색어·검색 조건·검색원 범위의 진행 중인 작업을 공유하며, 오류 없이 완료된 결과는 최대 60초간 재사용합니다. 한 앱의 검색 프로세스는 한 번에 한 작업을 실행하고 최대 두 작업을 추가로 대기시킵니다. 작업 종료 후 최소 3초를 기다린 뒤 다음 작업을 시작하며, 각 작업 내부에서 최대 4개의 검색원 작업을 병행합니다. 처리 한도를 넘으면 재시도 안내를 표시합니다. 구현은 [search_jobs.py](search_jobs.py)에 있습니다.
+1. **한 앱 안에서 검색 작업을 제한하고 공유합니다.** 같은 검색어·검색 조건·검색원 범위의 진행 중인 작업을 공유하며, 오류 없이 완료된 결과는 최대 60초간 재사용합니다. 한 앱의 검색 프로세스는 한 번에 한 작업을 실행하고 최대 두 작업을 추가로 대기시킵니다. 작업 종료 후 최소 3초를 기다린 뒤 다음 작업을 시작하며, 각 작업 내부에서 최대 4개의 검색원 작업을 병행합니다. 처리 한도를 넘으면 재시도 안내를 표시합니다. 구현은 [search_jobs.py](booktoss/search/search_jobs.py)에 있습니다.
 2. **필요한 사람이나 독서 모임은 개인 앱에 접속합니다.** 공개 GitHub 저장소를 각자 Fork하고 자신의 Streamlit Community Cloud 계정에 배포하면 앱마다 독립된 검색 프로세스와 대기열·캐시를 사용합니다. 사용자가 자신이 만든 앱 주소로 접속하면 공식 검색 앱에 집중되는 작업을 줄일 수 있습니다.
 
 예를 들어 캐시가 없는 서로 다른 한 권 검색 6건이 동시에 들어오는 상황을 가정해 봅시다.
@@ -129,7 +129,7 @@ flowchart TD
 
 ### 검색 대상
 
-[서울시 도서관 자료 통합검색](https://meta.seoul.go.kr/libseoul/index.php/default_search)의 25개 자치구 기본 검색원과 등록된 별도 공공도서관을 이용합니다. 현재 자치구 그룹 명칭에 표시된 도서관 수의 합계는 543곳입니다. 추가 독립 검색원은 25개입니다. 검색원 목록은 [`seoul_catalog_targets.json`](seoul_catalog_targets.json)에서 확인할 수 있습니다. 각 서울 검색원의 범위는 서울시 통합검색에서 관리합니다. 경기는 [성남시](https://www.snlib.go.kr/intro/index.do), [하남시](https://www.hanamlib.go.kr/), [과천시](https://www.gclib.go.kr/intro/index.do)의 시립 도서관 검색과 [경기도교육청 통합자료검색](https://lib.goe.go.kr/lib/intro/search/index.do?menu_idx=10)의 성남·과천 교육청 도서관을 연결합니다.
+[서울시 도서관 자료 통합검색](https://meta.seoul.go.kr/libseoul/index.php/default_search)의 25개 자치구 기본 검색원과 등록된 별도 공공도서관을 이용합니다. 현재 자치구 그룹 명칭에 표시된 도서관 수의 합계는 543곳입니다. 추가 독립 검색원은 25개입니다. 검색원 목록은 [`seoul_catalog_targets.json`](booktoss/data/seoul_catalog_targets.json)에서 확인할 수 있습니다. 각 서울 검색원의 범위는 서울시 통합검색에서 관리합니다. 경기는 [성남시](https://www.snlib.go.kr/intro/index.do), [하남시](https://www.hanamlib.go.kr/), [과천시](https://www.gclib.go.kr/intro/index.do)의 시립 도서관 검색과 [경기도교육청 통합자료검색](https://lib.goe.go.kr/lib/intro/search/index.do?menu_idx=10)의 성남·과천 교육청 도서관을 연결합니다.
 
 ## 작동 방식
 
@@ -171,30 +171,27 @@ flowchart TD
 
 ```text
 Booktoss/
-├── app.py                         # 검색 UI, 결과 정렬, 필터
-├── search_jobs.py                 # 백그라운드 검색 및 캐시
-├── gyeonggi_catalog.py            # 성남·하남·과천 시립 검색
-├── gyeonggi_education.py          # 경기도교육청 검색
-├── national_catalog.py           # 국가자료종합목록 판본·소장처 검색
-├── daegu_catalog.py              # 대구 통합검색
-├── national_libraries.json       # 전국 도서관 기준점과 이름 매칭
-├── additional_stations.json      # 지역 도시·광역철도 추가 항목
-├── station_directory.json         # 수도권 도시·광역철도역 좌표 스냅샷
-├── station_directory.py           # 역 목록 및 기본 역
-├── location_control.py            # 브라우저 위치 권한 및 좌표 수신
-├── seoul_catalog.py                # 서울시 통합검색 요청, 상태 조회, XML 파싱
-├── seoul_catalog_targets.json      # 50개 검색원의 분류·식별자·원본 사이트
-├── library_directory.py            # 소장관 이름과 좌표 매칭, 거리 계산
-├── seoul_library_directory.json    # 도서관 위치 정보 스냅샷
-├── catalog.css                     # 앱 스타일
-├── search-flow.html                # 첫 화면의 검색 흐름 소개
-├── assets/                         # 서비스 아이콘
+├── app.py                         # Streamlit 애플리케이션 진입점
+├── requirements.txt               # 배포 및 로컬 실행 의존성
+├── .streamlit/                    # Streamlit 설정
+├── booktoss/
+│   ├── catalogs/                  # 지역·전국 도서관 검색원 구현
+│   ├── search/                    # 검색 작업, 캐시, 여러 권 검색, 검색 상태
+│   ├── locations/                 # 역·도서관 기준점, 거리와 방문 정보
+│   ├── ui/                        # 검색 UI 컴포넌트와 결과 카드
+│   │   └── assets/                # HTML·CSS·JS와 아이콘
+│   ├── data/                      # 도서관·역·검색원·운영시간 JSON
+│   ├── legacy/                    # 이전 지역별 검색 코드와 데이터
+│   └── paths.py                   # 데이터와 UI 자산 경로
+├── tests/                         # Python 및 브라우저 컴포넌트 테스트
+├── tools/                         # 데이터 생성 및 홈페이지 영상·그림 제작
+├── experiments/                   # 초기 Solar API 실험
+├── notes/                         # 개발 피드백 기록
 ├── site/                          # Cloudflare Pages 공식 홈페이지
-├── requirements.txt               # Python 의존성
-└── docs/                           # 초기 개발 기록 및 이전 버전
+└── docs/                          # GitHub Pages 개발 기록 및 이전 버전
 ```
 
-`gangnam.py`, `seocho.py`, `songpa.py`, `catalogs.py` 및 기존 좌표 파일은 이전 지역별 검색 구현의 참고 자료입니다. 현재 서비스의 검색원 선택과 실행은 `search_jobs.py`에서 확인할 수 있습니다.
+현행 검색원 선택 및 실행은 [booktoss/search/search_jobs.py](booktoss/search/search_jobs.py)에서 확인할 수 있습니다. 이전 지역별 검색 구현과 좌표 자료는 [booktoss/legacy/](booktoss/legacy/)에 보관합니다.
 
 ## 로컬에서 실행하기
 
@@ -250,6 +247,13 @@ PR 본문에는 변경 내용과 이유, 관련 Issue 번호, 검증 방법과 �
 
 ## 개발 시 확인할 사항
 
+루트 디렉터리에서 전체 회귀 테스트를 실행합니다.
+
+```bash
+python -m unittest discover -s tests
+node --test tests/*.mjs tests/*.cjs
+```
+
 - 검색 결과가 없는 경우, 대출 상태가 다양한 경우, 일부 검색원이 실패하는 경우를 확인합니다.
 - 세 검색 모듈은 검색원별 결과를 공통 레코드로 반환합니다. 각 레코드는 제목, 저자, 지역, 소장관, 자료실, 청구기호, 대출 상태, 표지/상세 링크를 포함할 수 있습니다.
 - 완료된 검색 결과는 60초간 캐시하고 같은 검색어와 검색원 범위의 진행 중인 작업을 공유합니다. 전체 검색 작업은 한 번에 하나씩 실행하며 최대 두 건을 추가 대기시킵니다. 검색원 완료 상태를 조회하면서 결과를 순차적으로 표시합니다. 요청 빈도와 범위를 변경할 때 공식 도서관 서비스에 미치는 영향을 검토해 주세요.
@@ -264,7 +268,7 @@ PR 본문에는 변경 내용과 이유, 관련 Issue 번호, 검증 방법과 �
 
 역 좌표는 [국가철도공단 도시광역철도 역사정보](https://www.data.go.kr/data/15093755/fileData.do)의 2026년 6월 30일자 배포 파일을 사용했습니다. 수도권·충남 전철 노선에 해당하는 유효 좌표 797개 행을 추려 동일 이름과 인접 위치의 환승역을 묶은 670개 역과 대전 도시철도 1호선 22개 역, 부산 지역 135개, 대구·광주·울산·경남·경북 145개 노선별 역 항목을 포함합니다.
 
-[부산광역시 도서관포털](https://library.busan.go.kr/portal/module/libraryInfo/index.do?menu_idx=73&lib_cate_code=0001)의 공공도서관 58곳을 연결했습니다. 좌표가 누락되거나 주소와 맞지 않는 8곳은 개별 도서관 찾아오시는 길의 지도 좌표를 사용했습니다. 각 출처는 `busan_libraries.json`의 `coordinate_source`에 기록했습니다. 부산은 전체·서명에 포털 기본 검색란을, 저자명에 저자란을 사용합니다.
+[부산광역시 도서관포털](https://library.busan.go.kr/portal/module/libraryInfo/index.do?menu_idx=73&lib_cate_code=0001)의 공공도서관 58곳을 연결했습니다. 좌표가 누락되거나 주소와 맞지 않는 8곳은 개별 도서관 찾아오시는 길의 지도 좌표를 사용했습니다. 각 출처는 [`booktoss/data/busan_libraries.json`](booktoss/data/busan_libraries.json)의 `coordinate_source`에 기록했습니다. 부산은 전체·서명에 포털 기본 검색란을, 저자명에 저자란을 사용합니다.
 
 도서관 위치 데이터 출처는 [서울도서관 도서관 찾기](https://lib.seoul.go.kr/slibsrch/main), [전국도서관표준데이터](https://www.data.go.kr/data/15013109/standard.do) 및 [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [대전공공도서관 도서관 안내](https://www.u-library.kr/libGuide/list/1), [남양주시 스마트도서관 안내](https://lib.nyj.kr/intro/40220/contents.do)입니다. 2026년 12월 확인한 스냅샷이며, 같은 이름의 도서관이 있어 위치 매칭이 불명확한 경우 거리 계산을 유보합니다.
 
