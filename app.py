@@ -4,27 +4,27 @@ from datetime import datetime, timedelta, timezone
 from base64 import b64encode
 from html import escape
 from math import cos, radians
-from pathlib import Path
 from time import monotonic
 from urllib.parse import quote
 
 import streamlit as st
 
-from seoul_catalog import SOURCE_URL
-from search_jobs import SEARCH_RADII, GYEONGGI_REGIONS, SEARCH_FIELDS, SearchJobs, targets_for_origin
-from library_directory import NEARBY_RADIUS_KM, distance_km
-import national_catalog
-import regional_catalog
-import multi_search
-import search_health
-from browser_controls import location_button, render_bookcase, render_personal, render_search
-from results_view import branch_key, loan_class, publication_year, map_links, render_band_content, deduplicate
-import visit_info
-from origin_filter import group_options
-from station_directory import (
+from booktoss.paths import UI_ASSETS_DIR
+from booktoss.catalogs.seoul_catalog import SOURCE_URL
+from booktoss.search.search_jobs import SEARCH_RADII, GYEONGGI_REGIONS, SEARCH_FIELDS, SearchJobs, targets_for_origin
+from booktoss.locations.library_directory import NEARBY_RADIUS_KM, distance_km
+from booktoss.catalogs import national_catalog
+from booktoss.catalogs import regional_catalog
+from booktoss.search import multi_search
+from booktoss.search import search_health
+from booktoss.ui.browser_controls import location_button, render_bookcase, render_personal, render_search
+from booktoss.ui.results_view import branch_key, loan_class, publication_year, map_links, render_band_content, deduplicate
+from booktoss.locations import visit_info
+from booktoss.locations.origin_filter import group_options
+from booktoss.locations.station_directory import (
     STATIONS, DEFAULT_STATION_LABEL, STATION_REGIONS, DEFAULT_STATION_REGION, build_origins,
 )
-from location_control import location_error_message, read_position
+from booktoss.ui.location_control import location_error_message, read_position
 
 KST = timezone(timedelta(hours=9))
 RESULT_PAGE_SIZE = 100
@@ -126,11 +126,11 @@ def book_card(book, region):
 
 
 st.set_page_config(page_title="BookToss · 가까운 도서관에서 책 찾기", page_icon="📚", layout="wide")
-st.html(Path(__file__).with_name("catalog.css"))
+st.html(UI_ASSETS_DIR / "catalog.css")
 
 
 def service_icon(filename):
-    icon = Path(__file__).with_name("assets") / "icons" / filename
+    icon = UI_ASSETS_DIR / "icons" / filename
     return "data:image/svg+xml;base64," + b64encode(icon.read_bytes()).decode("ascii")
 
 
@@ -380,7 +380,7 @@ if event.get("kind") == "multi" or example:
 
 with st.sidebar:
     with st.expander("이용 안내"):
-        st.html(Path(__file__).with_name("search-flow.html"))
+        st.html(UI_ASSETS_DIR / "search-flow.html")
     with st.expander("검색 방식과 데이터 출처"):
         st.html(f'''
 <section class="bt-services" aria-labelledby="bt-services-title">
