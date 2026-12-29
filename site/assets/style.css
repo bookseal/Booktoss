@@ -900,7 +900,6 @@ svg {
   }
 }
 
-.hero-art,
 .iso-plate {
   margin: 0;
   min-width: 0;
@@ -909,10 +908,6 @@ svg {
   overflow: hidden;
   color: #f9fff6;
   background: #0a2929;
-}
-.hero-art {
-  border-radius: 22px;
-  box-shadow: 0 20px 46px -22px #123b32a6;
 }
 .plate-header,
 figcaption {
@@ -1136,52 +1131,11 @@ figcaption strong::before {
   .drawing svg {
     width: 106%;
   }
-  .hero-art {
-    border-radius: 16px;
-  }
   .simulation {
     padding-top: 15px;
   }
 }
 
-.timeline {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  padding: 0 5% 12px;
-  gap: 4px;
-  background: #103432;
-}
-.timeline button {
-  min-height: 44px;
-  border: 0;
-  background: transparent;
-  border-radius: 8px;
-  color: #b6dbcf;
-  font: inherit;
-  font-size: 14px;
-  font-weight: 650;
-  position: relative;
-}
-.timeline button[aria-pressed="true"] {
-  background: #ffce75;
-  color: #263521;
-}
-.timeline button:hover {
-  box-shadow: inset 0 0 0 1px #ffce75;
-}
-.timeline button:not(:last-child)::after {
-  content: "›";
-  position: absolute;
-  right: -5px;
-  color: #88b8a8;
-}
-.hero-art .drawing {
-  background-color: #103432;
-  mask-image: linear-gradient(#000 90%, transparent);
-}
-.hero-art {
-  background: #103432;
-}
 [data-ticket] {
   transform: translateY(0);
   transition:
@@ -1191,11 +1145,70 @@ figcaption strong::before {
 [data-ticket].empty {
   transform: translateY(-15px);
 }
+
+.hero-demo {
+  min-width: 0;
+  margin: 0;
+  background: #fff;
+  border: 1px solid #c8d9ca;
+  border-radius: 22px;
+  overflow: hidden;
+  box-shadow: 0 20px 46px -22px #123b3260;
+}
+.demo-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: #23523f;
+  padding: 16px 20px;
+  font-size: 13px;
+  font-weight: 750;
+}
+.demo-header i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #20905c;
+  margin-right: 6px;
+}
+.hero-demo video {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 8 / 5;
+  background: #e9efe6;
+}
+.hero-demo figcaption {
+  display: grid;
+  gap: 4px;
+  font-size: 18px;
+  color: #173f31;
+  border-top: 1px solid #e2ebe1;
+  padding: 14px 20px;
+}
+.hero-demo figcaption strong::before {
+  content: none;
+}
+.hero-demo figcaption span {
+  color: #476657;
+  font-size: 12px;
+}
 @media (max-width: 730px) {
-  .timeline {
-    padding: 0 10px 8px;
+  .hero-demo {
+    border-radius: 16px;
   }
-  .timeline button {
-    font-size: 12px;
+  .demo-header {
+    padding: 12px;
+    font-size: 11px;
   }
+  .hero-demo figcaption {
+    padding: 12px;
+    font-size: 16px;
+  }
+}
+
+[data-stage-fact] {
+  overflow-wrap: anywhere;
 }
