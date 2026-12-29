@@ -9,6 +9,7 @@
     />
     <meta name="theme-color" content="#f7f5ef" />
     <title>BookToss | 가까운 도서관에서 책 찾기</title>
+    <link rel="canonical" href="https://booktoss.futurereadycampus.com/" />
     <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="assets/style.css" />
     <script type="module" src="assets/main.js"></script>
@@ -66,22 +67,27 @@
             >검색 서비스가 열리지 않나요? 직접 배포 안내 →</a
           >
         </div>
-        <figure class="hero-art" data-explainer="hero">
-          <div class="plate-header">
-            <span>『데미안』 검색 예시</span
-            ><button type="button" data-play>일시 정지</button>
+        <figure class="hero-demo">
+          <div class="demo-header">
+            <span><i aria-hidden="true"></i> 실제 BookToss 검색 화면</span>
+            <span>광화문역 · 5km</span>
           </div>
-          <div class="drawing" data-figure="search"></div>
-          <div class="timeline" role="group" aria-label="검색 예시 단계">
-            <button data-step="0" aria-pressed="true">제목 입력</button>
-            <button data-step="1" aria-pressed="false">주변 탐색</button>
-            <button data-step="2" aria-pressed="false">소장 조회</button>
-            <button data-step="3" aria-pressed="false">결과 확인</button>
-          </div>
+          <video
+            id="booktoss-demo"
+            controls
+            muted
+            loop
+            playsinline
+            preload="metadata"
+            poster="assets/booktoss-demo-poster.jpg"
+            aria-label="광화문역에서 내가 틀릴 수도 있습니다를 검색하는 실제 화면 시연"
+          >
+            <source src="assets/booktoss-demo.mp4" type="video/mp4" />
+            브라우저에서 영상 재생을 지원하지 않습니다.
+          </video>
           <figcaption>
-            <strong data-readout>책 제목을 입력해요</strong
-            ><span data-position>1 / 4</span>
-            <div class="progress"><i></i></div>
+            <strong>『내가 틀릴 수도 있습니다』</strong>
+            <span>위치 선택부터 대출 확인까지 · 실제 조회 화면</span>
           </figcaption>
         </figure>
       </section>

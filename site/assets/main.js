@@ -31,7 +31,7 @@ function stages(kind, radius) {
         "02　홈페이지",
         "지금 보는 안내를 띄워요.",
         "Cloudflare Pages가 site 폴더의 파일을 배포합니다. 검색 버튼을 누를 때만 검색 앱으로 이동해요.",
-        "site/  →  booktoss.pages.dev",
+        "site/  →  booktoss.futurereadycampus.com",
       ],
       [
         "검색 앱 → Streamlit",
@@ -95,7 +95,7 @@ function createTour(root) {
     sweep = get("[data-motion=sweep]"),
     pick = get("[data-motion=pick]"),
     typing = get("[data-motion=typing] rect");
-  const duration = kind === "hero" ? 3400 : 5500;
+  const duration = 5500;
   let stage = 0,
     fraction = reduced.matches ? 0.65 : 0,
     radius = 5;
@@ -301,3 +301,37 @@ function createTour(root) {
   ).observe(drawing);
 }
 document.querySelectorAll("[data-explainer]").forEach(createTour);
+
+// Start the silent demo on entry. Native controls allow pausing and seeking.
+const demo = document.querySelector("#booktoss-demo");
+if (demo) {
+  let visible = false;
+  let pausedByViewport = false;
+  let started = false;
+  function syncDemo() {
+    if (!visible || document.hidden || reduced.matches) {
+      if (!demo.paused) {
+        pausedByViewport = true;
+        demo.pause();
+      }
+      return;
+    }
+    if (!started || pausedByViewport) {
+      started = true;
+      pausedByViewport = false;
+      demo.play().catch(() => {});
+    }
+  }
+  new IntersectionObserver(
+    ([entry]) => {
+      visible = entry.intersectionRatio >= 0.25;
+      syncDemo();
+    },
+    { threshold: [0, 0.25] },
+  ).observe(demo);
+  demo.addEventListener("play", () => {
+    started = true;
+  });
+  reduced.addEventListener("change", syncDemo);
+  document.addEventListener("visibilitychange", syncDemo);
+}
